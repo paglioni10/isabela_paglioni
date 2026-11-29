@@ -1,6 +1,7 @@
 // Começa o envio de uma foto ou vídeo. O arquivo não passa pelo nosso servidor:
 // o celular recebe um link e manda direto ao R2 (mais rápido e sem limite de tamanho da Vercel).
 import { NextResponse } from 'next/server'
+import { and, eq } from 'drizzle-orm'
 import { db, schema } from '../../../../db'
 import { usuarioAtual } from '../../../../lib/sessao'
 import { iniciarEnvioEmPartes, linkDeEnvio, TAMANHO_PARTE } from '../../../../lib/r2'
@@ -50,11 +51,22 @@ export async function POST(request: Request) {
     })
     .onConflictDoNothing()
     .returning({ id: schema.midias.id })
-  if (!existente) return NextResponse.json({ erro: 'Este arquivo já foi registrado.' }, { status: 409 })
-
-  if (info.tipo === 'foto') {
-    return NextResponse.json({ id, modo: 'simples', url: await linkDeEnvio(chave, p.mime!) })
+  // Já registrado: é o celular tentando de novo (a internet caiu no meio).
+  // Se já chegou, avisa; se não, entrega links novos para o mesmo arquivo.
+  let destino = { chave, mime: p.mime!, tipo: info.tipo }
+  if (!existente) {
+    const [antes] = await db
+      .select()
+      .from(schema.midias)
+      .where(and(eq(schema.midias.id, id), eq(schema.midias.empresaId, usuario.empresaId)))
+    if (!antes) return NextResponse.json({ erro: 'Este arquivo já foi registrado.' }, { status: 409 })
+    if (antes.estado === 'pronta') return NextResponse.json({ id, modo: 'pronta' })
+    destino = { chave: antes.chave, mime: antes.mime, tipo: antes.tipo }
   }
-  const envioId = await iniciarEnvioEmPartes(chave, p.mime!)
+
+  if (destino.tipo === 'foto') {
+    return NextResponse.json({ id, modo: 'simples', url: await linkDeEnvio(destino.chave, destino.mime) })
+  }
+  const envioId = await iniciarEnvioEmPartes(destino.chave, destino.mime)
   return NextResponse.json({ id, modo: 'partes', envioId, tamanhoParte: TAMANHO_PARTE, partes: Math.ceil(bytes / TAMANHO_PARTE) })
 }

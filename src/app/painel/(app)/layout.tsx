@@ -4,6 +4,7 @@ import { Settings } from 'lucide-react'
 import { exigirUsuario } from '../../../lib/sessao'
 import Navegacao from './Navegacao'
 import RegistrarApp from './RegistrarApp'
+import FilaGlobal from './fotos/FilaGlobal'
 
 export const metadata: Metadata = { title: 'Painel da Isa', robots: { index: false, follow: false } }
 
@@ -25,6 +26,7 @@ export default async function PainelLayout({ children }: { children: React.React
       </header>
       <main className="mt-4 flex-1">
         <RegistrarApp />
+        <FilaGlobal />
         {children}
       </main>
       <Navegacao />

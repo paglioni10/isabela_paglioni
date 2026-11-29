@@ -1,16 +1,26 @@
-// Envio de fotos e vídeos pelo celular.
+// Envio de fotos e vídeos ao R2 (usado pela fila em fila.ts).
 // - Fotos: reduzidas no próprio celular (lado maior de 2048 px, JPG, cerca de 1 MB).
 //   Redesenhar a foto também apaga os dados escondidos dela, como a localização (GPS).
-// - Vídeos: enviados em partes; cada parte tenta de novo até 4 vezes se a internet falhar.
+// - Vídeos: enviados em partes; cada parte tenta de novo algumas vezes antes de desistir.
 
 export type Progresso = (enviado: number, total: number) => void
+type Arquivo = { id: string; mime: string; arquivo: Blob; largura?: number; altura?: number; duracao?: number }
 
 const LADO_MAXIMO = 2048
 const QUALIDADE = 0.85
 
+/** Falha de internet: o arquivo fica na fila e sobe depois */
+export class ErroDeRede extends Error {}
+
 async function postar<T>(url: string, corpo: unknown): Promise<T> {
-  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
+  let res: Response
+  try {
+    res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
+  } catch {
+    throw new ErroDeRede('sem conexão')
+  }
   const dados = await res.json().catch(() => ({}))
+  if (res.status >= 500) throw new ErroDeRede(dados.erro ?? `HTTP ${res.status}`)
   if (!res.ok) throw new Error(dados.erro ?? 'Algo deu errado. Tente de novo.')
   return dados as T
 }
@@ -24,14 +34,26 @@ function enviarComProgresso(url: string, corpo: Blob, tipo: string | null, aoPro
     xhr.open('PUT', url)
     if (tipo) xhr.setRequestHeader('Content-Type', tipo)
     xhr.upload.onprogress = (e) => aoProgredir(e.loaded)
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? ok(xhr.getResponseHeader('ETag')) : falha(new Error(`HTTP ${xhr.status}`)))
-    xhr.onerror = () => falha(new Error('sem conexão'))
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? ok(xhr.getResponseHeader('ETag')) : falha(new ErroDeRede(`HTTP ${xhr.status}`)))
+    xhr.onerror = () => falha(new ErroDeRede('sem conexão'))
     xhr.send(corpo)
   })
 }
 
+/** Tenta algumas vezes com espera crescente; se continuar sem rede, devolve o erro de rede */
+async function comTentativas<T>(fazer: () => Promise<T>, vezes = 3) {
+  for (let tentativa = 1; ; tentativa++) {
+    try {
+      return await fazer()
+    } catch (err) {
+      if (!(err instanceof ErroDeRede) || tentativa >= vezes) throw err
+      await esperar(2000 * tentativa)
+    }
+  }
+}
+
 /** Reduz a foto e devolve um JPG novo, sem os dados de localização */
-export async function reduzirFoto(arquivo: File): Promise<{ blob: Blob; largura: number; altura: number }> {
+export async function reduzirFoto(arquivo: Blob): Promise<{ blob: Blob; largura: number; altura: number }> {
   const imagem = await createImageBitmap(arquivo, { imageOrientation: 'from-image' })
   const escala = Math.min(1, LADO_MAXIMO / Math.max(imagem.width, imagem.height))
   const largura = Math.round(imagem.width * escala)
@@ -47,7 +69,7 @@ export async function reduzirFoto(arquivo: File): Promise<{ blob: Blob; largura:
   return { blob, largura, altura }
 }
 
-function lerVideo(arquivo: File) {
+export function lerVideo(arquivo: Blob) {
   return new Promise<{ largura?: number; altura?: number; duracao?: number }>((ok) => {
     const video = document.createElement('video')
     const url = URL.createObjectURL(arquivo)
@@ -68,55 +90,49 @@ export function usandoDadosMoveis() {
   return conexao?.type === 'cellular'
 }
 
-export async function enviarFoto(arquivo: File, aoProgredir: Progresso) {
-  const { blob, largura, altura } = await reduzirFoto(arquivo)
-  const r = await postar<{ id: string; url: string }>('/api/midias/envio', { mime: 'image/jpeg', bytes: blob.size, largura, altura })
-  for (let tentativa = 1; ; tentativa++) {
-    try {
-      await enviarComProgresso(r.url, blob, 'image/jpeg', (n) => aoProgredir(n, blob.size))
-      break
-    } catch (err) {
-      if (tentativa >= 4) throw new Error('A internet falhou. Tente de novo quando o sinal melhorar.')
-      await esperar(2000 * tentativa)
-    }
-  }
-  await postar(`/api/midias/${r.id}/concluir`, {})
-  return r.id
+type Inicio =
+  | { id: string; modo: 'pronta' }
+  | { id: string; modo: 'simples'; url: string }
+  | { id: string; modo: 'partes'; envioId: string; tamanhoParte: number; partes: number }
+
+const iniciar = (a: Arquivo) =>
+  postar<Inicio>('/api/midias/envio', {
+    id: a.id,
+    mime: a.mime,
+    bytes: a.arquivo.size,
+    largura: a.largura,
+    altura: a.altura,
+    duracao: a.duracao,
+  })
+
+export async function enviarFoto(a: Arquivo, aoProgredir: Progresso) {
+  const r = await comTentativas(() => iniciar(a))
+  if (r.modo === 'pronta') return
+  if (r.modo !== 'simples') throw new Error('Resposta inesperada do servidor')
+  await comTentativas(() => enviarComProgresso(r.url, a.arquivo, 'image/jpeg', (n) => aoProgredir(n, a.arquivo.size)))
+  await comTentativas(() => postar(`/api/midias/${a.id}/concluir`, {}))
 }
 
-export async function enviarVideo(arquivo: File, aoProgredir: Progresso) {
-  const mime = arquivo.type === 'video/quicktime' ? 'video/quicktime' : 'video/mp4'
-  const meta = await lerVideo(arquivo)
-  const r = await postar<{ id: string; envioId: string; tamanhoParte: number; partes: number }>('/api/midias/envio', {
-    mime,
-    bytes: arquivo.size,
-    ...meta,
-  })
+export async function enviarVideo(a: Arquivo, aoProgredir: Progresso) {
+  const r = await comTentativas(() => iniciar(a))
+  if (r.modo === 'pronta') return
+  if (r.modo !== 'partes') throw new Error('Resposta inesperada do servidor')
   const feitas: { numero: number; etag: string }[] = []
-  const enviadoPorParte = new Map<number, number>()
-  const total = arquivo.size
-  const atualizar = () => aoProgredir([...enviadoPorParte.values()].reduce((a, b) => a + b, 0), total)
+  const porParte = new Map<number, number>()
+  const atualizar = () => aoProgredir([...porParte.values()].reduce((s, n) => s + n, 0), a.arquivo.size)
 
   for (let numero = 1; numero <= r.partes; numero++) {
-    const pedaco = arquivo.slice((numero - 1) * r.tamanhoParte, numero * r.tamanhoParte)
-    for (let tentativa = 1; ; tentativa++) {
-      try {
-        const { url } = await postar<{ url: string }>(`/api/midias/${r.id}/parte`, { envioId: r.envioId, numero })
-        const etag = await enviarComProgresso(url, pedaco, null, (n) => {
-          enviadoPorParte.set(numero, n)
-          atualizar()
-        })
-        if (!etag) throw new Error('Resposta do armazenamento sem confirmação')
-        feitas.push({ numero, etag })
-        break
-      } catch {
-        enviadoPorParte.set(numero, 0)
+    const pedaco = a.arquivo.slice((numero - 1) * r.tamanhoParte, numero * r.tamanhoParte)
+    const etag = await comTentativas(async () => {
+      const { url } = await postar<{ url: string }>(`/api/midias/${a.id}/parte`, { envioId: r.envioId, numero })
+      porParte.set(numero, 0)
+      return enviarComProgresso(url, pedaco, null, (n) => {
+        porParte.set(numero, n)
         atualizar()
-        if (tentativa >= 4) throw new Error('A internet falhou no meio do vídeo. Tente de novo quando o sinal melhorar.')
-        await esperar(3000 * tentativa)
-      }
-    }
+      })
+    }, 4)
+    if (!etag) throw new Error('O armazenamento não confirmou uma parte do vídeo')
+    feitas.push({ numero, etag })
   }
-  await postar(`/api/midias/${r.id}/concluir`, { envioId: r.envioId, partes: feitas })
-  return r.id
+  await comTentativas(() => postar(`/api/midias/${a.id}/concluir`, { envioId: r.envioId, partes: feitas }))
 }
