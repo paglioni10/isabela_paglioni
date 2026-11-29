@@ -3,7 +3,7 @@ import { Inter, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import Header from "../components/Header";
 import SocialButtons from "../components/SocialButtons";
-import HideOnAdmin from "../components/HideOnAdmin";
+import EsconderNoPainel from "../components/EsconderNoPainel";
 import WhatsAppTracking from "../components/WhatsAppTracking";
 import CookieConsent from "../components/CookieConsent";
 import { SITE_CONTENT } from "../constants/content";
@@ -45,20 +45,20 @@ export default function RootLayout({
   return (
     <html lang="pt-BR" className="scroll-smooth">
       <body className={`${inter.variable} ${playfair.variable} font-sans antialiased bg-[#FFF5F7] text-gray-900`}>
-        <HideOnAdmin>
+        <EsconderNoPainel>
           <Header />
-        </HideOnAdmin>
+        </EsconderNoPainel>
         
         <main className="min-h-screen">
           {children}
         </main>
 
-        <HideOnAdmin>
+        <EsconderNoPainel>
           <SocialButtons />
           <WhatsAppTracking />
           {/* O Microsoft Clarity só carrega depois do consentimento */}
           <CookieConsent />
-        </HideOnAdmin>
+        </EsconderNoPainel>
         
       </body>
     </html>

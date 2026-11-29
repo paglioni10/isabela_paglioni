@@ -65,7 +65,7 @@ export default function PrivacyPage() {
         <p>
           <strong className="text-gray-900">Hospedagem.</strong> O site fica na Vercel, que registra
           dados técnicos de acesso, como endereço IP e navegador, para manter o site no ar e seguro.
-          As fotos são entregues pelo serviço de conteúdo Sanity.
+          As fotos do site são entregues pela própria Vercel.
         </p>
       </Section>
 

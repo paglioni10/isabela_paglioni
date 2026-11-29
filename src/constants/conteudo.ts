@@ -1,4 +1,4 @@
-// Conteúdo do site que antes ficava no Sanity. Para mudar, edite aqui e publique.
+// Conteúdo do site (serviços, portfólio, depoimentos e dicas). Para mudar, edite aqui e publique.
 // Fotos do portfólio ficam em public/portfolio/ (sem dados de localização).
 
 export type Servico = {

@@ -31,9 +31,6 @@ async function graph<T>(path: string, params: Record<string, string | undefined>
   return json as T
 }
 
-// Fotos do Sanity saem em JPEG (o Instagram não aceita outros formatos) e até 1440 px
-export const instagramImageUrl = (sanityUrl: string) => `${sanityUrl}?fm=jpg&q=90&w=1440&fit=max`
-
 const mediaParams = (m: PostMedia) =>
   m.type === 'image' ? { image_url: m.url } : { video_url: m.url }
 
