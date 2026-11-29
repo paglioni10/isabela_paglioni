@@ -18,6 +18,11 @@ const nextConfig = {
         destination: 'https://www.isapaglioni.com.br/:path*',
         permanent: true,
       },
+      // Painel antigo (Sanity) → painel novo. O app antigo instalado no celular
+      // da Isa abre direto na tela do Instagram do painel novo.
+      { source: '/admin/aprovar', destination: '/painel/instagram', permanent: false },
+      { source: '/admin/:path*', destination: '/painel', permanent: false },
+      { source: '/admin', destination: '/painel', permanent: false },
     ];
   },
 };
