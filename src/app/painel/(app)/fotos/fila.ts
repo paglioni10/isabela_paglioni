@@ -15,6 +15,9 @@ export type ItemFila = {
   altura?: number
   duracao?: number
   criadoEm: number
+  /** Fotos do trabalho: de qual serviço são, e se são do antes ou do depois */
+  servicoId?: string
+  momento?: 'antes' | 'depois'
   /** Erro que não se resolve tentando de novo (ex.: tipo de arquivo recusado) */
   erro?: string
 }
@@ -88,11 +91,13 @@ async function atualizarEstado() {
 
 // ── Entrada na fila ─────────────────────────────────────────────────
 
+export type Destino = { servicoId?: string; momento?: 'antes' | 'depois' }
+
 /** Prepara (reduz as fotos) e coloca na fila. Funciona sem internet. */
-export async function adicionar(arquivos: File[]) {
+export async function adicionar(arquivos: File[], destino: Destino = {}) {
   for (const arquivo of arquivos) {
     const video = arquivo.type.startsWith('video/')
-    const base = { id: crypto.randomUUID(), nome: arquivo.name, video, criadoEm: Date.now() }
+    const base = { id: crypto.randomUUID(), nome: arquivo.name, video, criadoEm: Date.now(), ...destino }
     try {
       if (video) {
         const meta = await lerVideo(arquivo)
@@ -109,11 +114,23 @@ export async function adicionar(arquivos: File[]) {
   void processar()
 }
 
+/** Quantos arquivos chegaram da galeria (Compartilhar → Painel da Isa) e esperam a escolha do serviço */
+export async function contarCompartilhados() {
+  const db = await abrir()
+  const n = await new Promise<number>((ok, falha) => {
+    const pedido = db.transaction('compartilhados').objectStore('compartilhados').count()
+    pedido.onsuccess = () => ok(pedido.result)
+    pedido.onerror = () => falha(pedido.error)
+  })
+  db.close()
+  return n
+}
+
 /**
- * Arquivos que vieram da galeria (Compartilhar → Painel da Isa) e o service
- * worker guardou: entram na fila e saem da área de recebidos.
+ * Arquivos que vieram da galeria e o service worker guardou: entram na fila
+ * (com o serviço escolhido) e saem da área de recebidos.
  */
-export async function puxarCompartilhados() {
+export async function puxarCompartilhados(destino: Destino = {}) {
   const db = await abrir()
   const arquivos = await new Promise<File[]>((ok, falha) => {
     const t = db.transaction('compartilhados', 'readwrite')
@@ -126,7 +143,7 @@ export async function puxarCompartilhados() {
     t.onerror = () => falha(t.error)
   })
   db.close()
-  if (arquivos.length) await adicionar(arquivos)
+  if (arquivos.length) await adicionar(arquivos, destino)
   return arquivos.length
 }
 

@@ -4,7 +4,16 @@
 // - Vídeos: enviados em partes; cada parte tenta de novo algumas vezes antes de desistir.
 
 export type Progresso = (enviado: number, total: number) => void
-type Arquivo = { id: string; mime: string; arquivo: Blob; largura?: number; altura?: number; duracao?: number }
+type Arquivo = {
+  id: string
+  mime: string
+  arquivo: Blob
+  largura?: number
+  altura?: number
+  duracao?: number
+  servicoId?: string
+  momento?: 'antes' | 'depois'
+}
 
 const LADO_MAXIMO = 2048
 const QUALIDADE = 0.85
@@ -103,6 +112,8 @@ const iniciar = (a: Arquivo) =>
     largura: a.largura,
     altura: a.altura,
     duracao: a.duracao,
+    servicoId: a.servicoId,
+    momento: a.momento,
   })
 
 export async function enviarFoto(a: Arquivo, aoProgredir: Progresso) {

@@ -1,36 +1,87 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Camera, CircleAlert, Film, Image as ImageIcon, WifiOff, X } from 'lucide-react'
-import { adicionar, puxarCompartilhados, removerDaFila } from './fila'
+import { Camera, CircleAlert, Film, Image as ImageIcon, Images, WifiOff, X } from 'lucide-react'
+import { adicionar, contarCompartilhados, puxarCompartilhados, removerDaFila, type Destino } from './fila'
 import { usandoDadosMoveis } from './envio'
 import { useFila } from './useFila'
 
 const AVISO_DADOS_MB = 50
 
-export default function Enviar() {
+export type ServicoOpcao = { id: string; rotulo: string }
+
+const campo =
+  'mt-2 w-full rounded-2xl border border-pink-200 bg-white px-4 py-3 text-lg focus:border-pink-500 focus:outline-none focus:ring-2 focus:ring-pink-200'
+
+/** De qual serviço são as fotos, e se são do antes ou do depois */
+function EscolherDestino({
+  servicos,
+  destino,
+  mudar,
+}: {
+  servicos: ServicoOpcao[]
+  destino: Destino
+  mudar: (d: Destino) => void
+}) {
+  const grupo = useId()
+  return (
+    <div className="space-y-3">
+      <label className="block">
+        <span className="text-lg font-semibold text-gray-900">De qual serviço?</span>
+        <select value={destino.servicoId ?? ''} onChange={(e) => mudar({ ...destino, servicoId: e.target.value || undefined })} className={campo}>
+          <option value="">Nenhum (fotos soltas)</option>
+          {servicos.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.rotulo}
+            </option>
+          ))}
+        </select>
+      </label>
+      {destino.servicoId && (
+        <fieldset>
+          <legend className="text-lg font-semibold text-gray-900">São do</legend>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {([undefined, 'antes', 'depois'] as const).map((m) => (
+              <label
+                key={m ?? 'nada'}
+                className={`flex min-h-12 cursor-pointer items-center justify-center rounded-2xl text-base font-semibold ring-1 ${
+                  destino.momento === m ? 'bg-pink-600 text-white ring-pink-600' : 'bg-white text-gray-700 ring-pink-100'
+                }`}
+              >
+                <input type="radio" name={`momento-${grupo}`} className="sr-only" checked={destino.momento === m} onChange={() => mudar({ ...destino, momento: m })} />
+                {m === 'antes' ? 'Antes' : m === 'depois' ? 'Depois' : 'Tanto faz'}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+    </div>
+  )
+}
+
+export default function Enviar({ servicos, servicoInicial }: { servicos: ServicoOpcao[]; servicoInicial?: string }) {
   const router = useRouter()
   const entrada = useRef<HTMLInputElement>(null)
   const fila = useFila()
-
-  const [recebidos, setRecebidos] = useState<string | null>(null)
+  const [destino, setDestino] = useState<Destino>({ servicoId: servicoInicial })
+  const [daGaleria, setDaGaleria] = useState(0)
+  const [destinoGaleria, setDestinoGaleria] = useState<Destino>({})
+  const [aviso, setAviso] = useState<string | null>(null)
 
   // Cada arquivo que termina de subir aparece na grade de enviados
   useEffect(() => {
     if (fila.concluidos > 0) router.refresh()
   }, [fila.concluidos, router])
 
-  // Veio da galeria (Compartilhar → Painel da Isa): coloca os arquivos na fila
+  // Veio da galeria (Compartilhar → Painel da Isa): pergunta de qual serviço antes de enviar
   useEffect(() => {
-    const aviso = new URLSearchParams(window.location.search).get('compartilhados')
-    puxarCompartilhados()
-      .then((n) => {
-        if (aviso === 'erro') setRecebidos('Não deu para receber os arquivos da galeria. Abra o app uma vez e compartilhe de novo.')
-        else if (n > 0) setRecebidos(`${n} ${n === 1 ? 'arquivo recebido' : 'arquivos recebidos'} da galeria.`)
-      })
+    const param = new URLSearchParams(window.location.search).get('compartilhados')
+    if (param === 'erro') setAviso('Não deu para receber os arquivos da galeria. Abra o app uma vez e compartilhe de novo.')
+    contarCompartilhados()
+      .then(setDaGaleria)
       .catch(() => {})
-    if (aviso) router.replace('/painel/fotos', { scroll: false })
+    if (param) router.replace('/painel/fotos', { scroll: false })
   }, [router])
 
   function escolher(arquivos: FileList | null) {
@@ -43,11 +94,35 @@ export default function Enviar() {
       )
       if (!seguir) return
     }
-    void adicionar(lista)
+    void adicionar(lista, destino)
   }
 
   return (
     <div>
+      {daGaleria > 0 && (
+        <div className="mb-6 rounded-2xl bg-white p-5 ring-2 ring-pink-300">
+          <p className="flex items-center gap-2 text-lg font-semibold text-gray-900">
+            <Images className="h-6 w-6 text-pink-700" aria-hidden="true" />
+            {daGaleria} {daGaleria === 1 ? 'arquivo chegou' : 'arquivos chegaram'} da galeria
+          </p>
+          <div className="mt-3">
+            <EscolherDestino servicos={servicos} destino={destinoGaleria} mudar={setDestinoGaleria} />
+          </div>
+          <button
+            onClick={async () => {
+              const n = await puxarCompartilhados(destinoGaleria)
+              setDaGaleria(0)
+              setAviso(`${n} ${n === 1 ? 'arquivo entrou' : 'arquivos entraram'} na fila de envio.`)
+            }}
+            className="mt-4 min-h-14 w-full rounded-2xl bg-pink-600 px-6 text-lg font-semibold text-white active:bg-pink-700"
+          >
+            Enviar {daGaleria === 1 ? 'o arquivo' : `os ${daGaleria}`}
+          </button>
+        </div>
+      )}
+
+      <EscolherDestino servicos={servicos} destino={destino} mudar={setDestino} />
+
       <input
         ref={entrada}
         type="file"
@@ -61,7 +136,7 @@ export default function Enviar() {
       />
       <button
         onClick={() => entrada.current?.click()}
-        className="flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl bg-pink-600 px-6 text-lg font-semibold text-white active:bg-pink-700"
+        className="mt-5 flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl bg-pink-600 px-6 text-lg font-semibold text-white active:bg-pink-700"
       >
         <Camera className="h-6 w-6" aria-hidden="true" />
         Escolher fotos e vídeos
@@ -71,9 +146,9 @@ export default function Enviar() {
         selecione as fotos, toque em Compartilhar e escolha Painel da Isa.
       </p>
 
-      {recebidos && (
+      {aviso && (
         <p role="status" className="mt-4 rounded-2xl bg-white px-4 py-3 text-base text-gray-800 ring-1 ring-pink-200">
-          {recebidos}
+          {aviso}
         </p>
       )}
 
