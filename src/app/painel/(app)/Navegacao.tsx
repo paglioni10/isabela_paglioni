@@ -19,7 +19,7 @@ const ACOES = [
   { rotulo: 'Novo serviço', detalhe: 'Marcar na agenda', Icone: CalendarPlus, href: null },
   { rotulo: 'Novo gasto', detalhe: 'Estacionamento, etiquetas, assistente…', Icone: Receipt, href: null },
   { rotulo: 'Nova cliente', detalhe: 'Cadastrar alguém', Icone: UserPlus, href: null },
-  { rotulo: 'Enviar fotos', detalhe: 'Fotos e vídeos de um serviço', Icone: Camera, href: null },
+  { rotulo: 'Enviar fotos', detalhe: 'Fotos e vídeos de um serviço', Icone: Camera, href: '/painel/fotos' },
 ] as const
 
 export default function Navegacao() {
