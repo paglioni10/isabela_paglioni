@@ -1,0 +1,208 @@
+// Tabelas do painel. Toda tabela de dados tem "empresaId": hoje só existe a
+// empresa da Isa, mas o banco já nasce pronto para atender outras profissionais.
+//
+// IDs são UUID gerados também no celular: assim o app consegue criar registros
+// sem internet e enviar depois, sem trocar de ID no caminho.
+//
+// Depois de mudar este arquivo: npm run db:gerar e npm run db:migrar.
+
+import { sql } from 'drizzle-orm'
+import {
+  boolean,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core'
+
+const id = () => uuid().primaryKey().defaultRandom()
+const criadoEm = () => timestamp({ withTimezone: true }).notNull().defaultNow()
+const empresaId = () =>
+  uuid()
+    .notNull()
+    .references(() => empresas.id, { onDelete: 'cascade' })
+
+// ── Empresas e pessoas ──────────────────────────────────────────────
+
+export const empresas = pgTable('empresas', {
+  id: id(),
+  nome: text().notNull(),
+  criadoEm: criadoEm(),
+})
+
+/** Quem pode entrar no painel. Só entra quem estiver aqui (login pelo Google). */
+export const usuarios = pgTable(
+  'usuarios',
+  {
+    id: id(),
+    empresaId: empresaId(),
+    email: text().notNull(),
+    nome: text().notNull(),
+    /** dona: a profissional; equipe: quem produz o conteúdo (recebe os avisos técnicos) */
+    papel: text({ enum: ['dona', 'equipe'] }).notNull(),
+    criadoEm: criadoEm(),
+    ultimoAcesso: timestamp({ withTimezone: true }),
+  },
+  (t) => [uniqueIndex('usuarios_email_unico').on(sql`lower(${t.email})`)]
+)
+
+/**
+ * Sessões de login. O cookie guarda um código aleatório; aqui fica só o hash dele,
+ * então quem ler o banco não consegue se passar por ninguém.
+ */
+export const sessoes = pgTable(
+  'sessoes',
+  {
+    tokenHash: text().primaryKey(),
+    usuarioId: uuid()
+      .notNull()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    criadoEm: criadoEm(),
+    expiraEm: timestamp({ withTimezone: true }).notNull(),
+    /** Última confirmação com a digital: libera financeiro e dados das clientes por alguns minutos */
+    confirmadoEm: timestamp({ withTimezone: true }),
+    aparelho: text(),
+  },
+  (t) => [index('sessoes_usuario').on(t.usuarioId)]
+)
+
+/** Chaves de acesso (digital, rosto ou PIN do celular), uma por aparelho */
+export const passkeys = pgTable(
+  'passkeys',
+  {
+    /** ID da credencial, em base64url */
+    id: text().primaryKey(),
+    usuarioId: uuid()
+      .notNull()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    chavePublica: text().notNull(),
+    contador: integer().notNull().default(0),
+    transportes: text().array(),
+    aparelho: text().notNull(),
+    criadoEm: criadoEm(),
+    ultimoUso: timestamp({ withTimezone: true }),
+  },
+  (t) => [index('passkeys_usuario').on(t.usuarioId)]
+)
+
+/** Aparelhos que recebem notificação (Web Push) */
+export const pushInscricoes = pgTable('push_inscricoes', {
+  id: id(),
+  empresaId: empresaId(),
+  usuarioId: uuid().references(() => usuarios.id, { onDelete: 'cascade' }),
+  endpoint: text().notNull().unique(),
+  p256dh: text().notNull(),
+  auth: text().notNull(),
+  /** Recebe também os avisos da equipe (publicado, erro, pedido de ajuste) */
+  equipe: boolean().notNull().default(false),
+  criadoEm: criadoEm(),
+})
+
+// ── Mídias (arquivos no Cloudflare R2) ──────────────────────────────
+
+export const midias = pgTable(
+  'midias',
+  {
+    id: id(),
+    empresaId: empresaId(),
+    /** Caminho do arquivo no bucket */
+    chave: text().notNull().unique(),
+    tipo: text({ enum: ['foto', 'video'] }).notNull(),
+    mime: text().notNull(),
+    bytes: integer(),
+    largura: integer(),
+    altura: integer(),
+    duracaoSegundos: integer(),
+    /** Ainda subindo (pendente) ou já confirmado no bucket (pronta) */
+    estado: text({ enum: ['pendente', 'pronta'] }).notNull().default('pendente'),
+    criadoPor: uuid().references(() => usuarios.id, { onDelete: 'set null' }),
+    criadoEm: criadoEm(),
+  },
+  (t) => [index('midias_empresa').on(t.empresaId, t.criadoEm)]
+)
+
+// ── Instagram ───────────────────────────────────────────────────────
+
+export const POST_STATUS = ['rascunho', 'aguardando', 'ajuste', 'aprovado', 'publicando', 'publicado', 'erro'] as const
+export const POST_FORMATOS = ['reel', 'carrossel', 'foto', 'story'] as const
+
+export const posts = pgTable(
+  'posts',
+  {
+    id: id(),
+    empresaId: empresaId(),
+    status: text({ enum: POST_STATUS }).notNull().default('rascunho'),
+    formato: text({ enum: POST_FORMATOS }).notNull(),
+    /** Sem data: sai assim que aprovado */
+    agendadoPara: timestamp({ withTimezone: true }),
+    legenda: text().notNull().default(''),
+    /** Perfis marcados, sem o @ */
+    marcacoes: text().array().notNull().default(sql`'{}'::text[]`),
+    collab: boolean().notNull().default(false),
+    /** Por que este post (explicação da equipe para a Isa) */
+    motivo: text(),
+    /** Pedido de ajuste da Isa */
+    feedback: text(),
+    capaMidiaId: uuid().references(() => midias.id, { onDelete: 'set null' }),
+
+    aprovadoEm: timestamp({ withTimezone: true }),
+    publicadoEm: timestamp({ withTimezone: true }),
+    permalink: text(),
+    instagramMediaId: text(),
+    erro: text(),
+
+    // Controle interno do publicador
+    enviadoEm: timestamp({ withTimezone: true }),
+    containerId: text(),
+    itensCarrossel: text().array(),
+    notificadoEm: timestamp({ withTimezone: true }),
+    lembradoEm: timestamp({ withTimezone: true }),
+    ajusteNotificadoEm: timestamp({ withTimezone: true }),
+
+    /** Sobe a cada mudança: impede que duas chamadas publiquem o mesmo post */
+    versao: integer().notNull().default(0),
+    criadoEm: criadoEm(),
+    atualizadoEm: timestamp({ withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [index('posts_fila').on(t.empresaId, t.status, t.agendadoPara)]
+)
+
+/** Fotos e vídeos de cada post, na ordem em que aparecem */
+export const postMidias = pgTable(
+  'post_midias',
+  {
+    postId: uuid()
+      .notNull()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    midiaId: uuid()
+      .notNull()
+      .references(() => midias.id, { onDelete: 'restrict' }),
+    ordem: integer().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.postId, t.ordem] })]
+)
+
+// ── Métricas do site (contador anônimo, sem cookies) ────────────────
+
+export const metricasDia = pgTable(
+  'metricas_dia',
+  {
+    empresaId: empresaId(),
+    dia: date().notNull(),
+    visitas: integer().notNull().default(0),
+    cliques: integer().notNull().default(0),
+    visitasPorOrigem: jsonb().$type<Record<string, number>>().notNull().default({}),
+    cliquesPorOrigem: jsonb().$type<Record<string, number>>().notNull().default({}),
+    cliquesPorLocal: jsonb().$type<Record<string, number>>().notNull().default({}),
+  },
+  (t) => [primaryKey({ columns: [t.empresaId, t.dia] })]
+)
