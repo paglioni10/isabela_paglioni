@@ -34,14 +34,17 @@ export type Estado = {
 const BANCO = 'painel-isa'
 const LOJA = 'fila'
 
-function abrir() {
+/** Banco local do app (versão 2: fila de fotos, recebidos da galeria e ações pendentes) */
+export function abrir() {
   return new Promise<IDBDatabase>((ok, falha) => {
-    const pedido = indexedDB.open(BANCO, 1)
+    const pedido = indexedDB.open(BANCO, 2)
     pedido.onupgradeneeded = () => {
       const db = pedido.result
       if (!db.objectStoreNames.contains(LOJA)) db.createObjectStore(LOJA, { keyPath: 'id' })
       // Arquivos compartilhados pela galeria, esperando entrar na fila (ver painel-sw.js)
       if (!db.objectStoreNames.contains('compartilhados')) db.createObjectStore('compartilhados', { autoIncrement: true })
+      // Ações feitas sem internet (marcar, finalizar...), esperando para ir ao servidor
+      if (!db.objectStoreNames.contains('pendencias')) db.createObjectStore('pendencias', { keyPath: 'id' })
     }
     pedido.onsuccess = () => ok(pedido.result)
     pedido.onerror = () => falha(pedido.error)

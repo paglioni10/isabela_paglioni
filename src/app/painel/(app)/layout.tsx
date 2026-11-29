@@ -5,6 +5,7 @@ import { exigirUsuario } from '../../../lib/sessao'
 import Navegacao from './Navegacao'
 import RegistrarApp from './RegistrarApp'
 import FilaGlobal from './fotos/FilaGlobal'
+import PendenciasGlobal from './PendenciasGlobal'
 
 export const metadata: Metadata = { title: 'Painel da Isa', robots: { index: false, follow: false } }
 
@@ -27,6 +28,7 @@ export default async function PainelLayout({ children }: { children: React.React
       <main className="mt-4 flex-1">
         <RegistrarApp />
         <FilaGlobal />
+        <PendenciasGlobal />
         {children}
       </main>
       <Navegacao />

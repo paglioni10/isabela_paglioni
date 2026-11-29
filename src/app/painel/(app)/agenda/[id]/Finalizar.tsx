@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Camera, CheckCircle2, Undo2 } from 'lucide-react'
 import { finalizarServico, reabrirServico } from '../finalizar'
+import { ehFalhaDeRede, guardarPendencia } from '../../pendencias'
 
 /**
  * Finalizar serviço. Ao finalizar, abre um aviso pedindo fotos e vídeos do
@@ -30,10 +31,16 @@ export default function Finalizar({ id, status }: { id: string; status: string }
           onClick={() =>
             comecar(async () => {
               setErro(null)
-              const r = await finalizarServico(id)
-              if ('erro' in r) return setErro(r.erro)
+              try {
+                const r = await finalizarServico(id)
+                if ('erro' in r) return setErro(r.erro)
+                router.refresh()
+              } catch (err) {
+                if (!ehFalhaDeRede(err)) return setErro('Não deu certo. Tente de novo.')
+                // Sem internet: fica guardado e vai quando a internet voltar
+                await guardarPendencia({ tipo: 'finalizar', servicoId: id, resumo: 'Finalizar serviço' })
+              }
               setAberta(true)
-              router.refresh()
             })
           }
           className="mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-green-700 px-6 text-lg font-semibold text-white active:bg-green-800 disabled:opacity-60"

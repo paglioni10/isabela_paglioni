@@ -29,9 +29,23 @@ const DIA = /^\d{4}-\d{2}-\d{2}$/
 const HORA = /^\d{2}:\d{2}$/
 const texto = (v: string, max = 300) => v.trim().slice(0, max) || null
 
-export async function salvarServico(id: string | null, d: DadosServico): Promise<Retorno> {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * Cria (id null) ou edita um serviço. "novoId" é o ID gerado no celular: se o
+ * mesmo envio chegar duas vezes (internet caiu no meio), o serviço não duplica.
+ */
+export async function salvarServico(id: string | null, d: DadosServico, novoId?: string): Promise<Retorno> {
   const usuario = await exigirUsuario()
   const { empresaId } = usuario
+
+  if (!id && novoId && UUID.test(novoId)) {
+    const [ja] = await db
+      .select({ id: schema.servicos.id })
+      .from(schema.servicos)
+      .where(and(eq(schema.servicos.id, novoId), eq(schema.servicos.empresaId, empresaId)))
+    if (ja) return { ok: true, id: ja.id }
+  }
 
   if (!DIA.test(d.dia) || !HORA.test(d.horaInicio)) return { ok: false, erro: 'Escolha o dia e a hora.' }
   const inicio = dataSP(d.dia, d.horaInicio)
@@ -90,7 +104,10 @@ export async function salvarServico(id: string | null, d: DadosServico): Promise
   }
 
   if (!id) {
-    const [novo] = await db.insert(schema.servicos).values({ empresaId, ...valores }).returning({ id: schema.servicos.id })
+    const [novo] = await db
+      .insert(schema.servicos)
+      .values({ ...(novoId && UUID.test(novoId) ? { id: novoId } : {}), empresaId, ...valores })
+      .returning({ id: schema.servicos.id })
     revalidatePath('/painel/agenda')
     return { ok: true, id: novo.id }
   }

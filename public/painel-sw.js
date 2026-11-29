@@ -71,12 +71,13 @@ async function tela(request, url) {
 
 function abrirBanco() {
   return new Promise((ok, falha) => {
-    const pedido = indexedDB.open('painel-isa', 1)
+    const pedido = indexedDB.open('painel-isa', 2)
     // Mesmas lojas criadas pelo app (fotos/fila.ts)
     pedido.onupgradeneeded = () => {
       const db = pedido.result
       if (!db.objectStoreNames.contains('fila')) db.createObjectStore('fila', { keyPath: 'id' })
       if (!db.objectStoreNames.contains('compartilhados')) db.createObjectStore('compartilhados', { autoIncrement: true })
+      if (!db.objectStoreNames.contains('pendencias')) db.createObjectStore('pendencias', { keyPath: 'id' })
     }
     pedido.onsuccess = () => ok(pedido.result)
     pedido.onerror = () => falha(pedido.error)
@@ -114,9 +115,26 @@ self.addEventListener('fetch', (event) => {
   // Dados (/api) e trocas de tela internas do app: sempre direto da internet
 })
 
-// O app pede para apagar as telas guardadas (ao sair da conta)
+// Mensagens do app:
+// - 'apagar-telas': ao sair da conta
+// - { tipo: 'aquecer', urls }: guarda já as telas principais (Hoje, Agenda, Marcar...),
+//   para abrirem sem internet mesmo que a Isa ainda não tenha passado por elas
 self.addEventListener('message', (event) => {
   if (event.data === 'apagar-telas') event.waitUntil(caches.delete(CACHE_TELAS))
+  if (NO_PAINEL_NOVO && event.data?.tipo === 'aquecer' && Array.isArray(event.data.urls)) {
+    event.waitUntil(
+      (async () => {
+        const cache = await caches.open(CACHE_TELAS)
+        for (const caminho of event.data.urls) {
+          if (typeof caminho !== 'string' || !caminho.startsWith('/painel') || NAO_GUARDAR.some((p) => caminho.startsWith(p))) continue
+          try {
+            const resposta = await fetch(caminho, { credentials: 'same-origin' })
+            if (resposta.ok && !resposta.redirected) await cache.put(caminho, resposta)
+          } catch {}
+        }
+      })()
+    )
+  }
 })
 
 // ── Notificações ────────────────────────────────────────────────────

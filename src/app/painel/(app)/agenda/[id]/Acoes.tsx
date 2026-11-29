@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { CalendarX2, Undo2 } from 'lucide-react'
 import { cancelarServico, remarcarServico } from '../acoes'
+import { ehFalhaDeRede, guardarPendencia } from '../../pendencias'
 
 // Cancelar (com confirmação) e desfazer o cancelamento
 export default function AcoesServico({ id, status }: { id: string; status: string }) {
@@ -24,7 +25,19 @@ export default function AcoesServico({ id, status }: { id: string; status: strin
       {status === 'marcado' && (
         <button
           disabled={ocupado}
-          onClick={() => confirm('Cancelar este serviço?') && executar(() => cancelarServico(id))}
+          onClick={() =>
+            confirm('Cancelar este serviço?') &&
+            executar(async () => {
+              try {
+                return await cancelarServico(id)
+              } catch (err) {
+                if (!ehFalhaDeRede(err)) throw err
+                // Sem internet: fica guardado e vai quando a internet voltar
+                await guardarPendencia({ tipo: 'cancelar', servicoId: id, resumo: 'Cancelar serviço' })
+                return { ok: false, erro: 'Sem internet: o cancelamento ficou guardado no celular e vai assim que a internet voltar.' }
+              }
+            })
+          }
           className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl text-base text-gray-600 active:bg-gray-100 disabled:opacity-60"
         >
           <CalendarX2 className="h-5 w-5" aria-hidden="true" />

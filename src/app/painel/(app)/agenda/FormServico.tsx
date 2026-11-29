@@ -1,9 +1,10 @@
 'use client'
 
-import { useMemo, useState, useTransition } from 'react'
+import { useMemo, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Search, UserPlus, X } from 'lucide-react'
 import { salvarServico, type DadosServico } from './acoes'
+import { ehFalhaDeRede, guardarPendencia } from '../pendencias'
 
 export type ClienteOpcao = { id: string; nome: string; nomeBusca: string; bairro: string | null; endereco: string }
 type Tipo = { id: string; nome: string }
@@ -38,6 +39,8 @@ export default function FormServico({
   const [maisDeUmDia, setMaisDeUmDia] = useState(!!inicial.diaFim && inicial.diaFim !== inicial.dia)
   const [erro, setErro] = useState<string | null>(null)
   const [ocupado, comecar] = useTransition()
+  // ID gerado no celular: se o mesmo envio chegar duas vezes, o serviço não duplica
+  const novoId = useRef(crypto.randomUUID())
   const mudar = (parcial: Partial<DadosServico>) => setD((atual) => ({ ...atual, ...parcial }))
 
   const escolhida = clientes.find((c) => c.id === d.clienteId)
@@ -59,10 +62,25 @@ export default function FormServico({
         e.preventDefault()
         comecar(async () => {
           setErro(null)
-          const r = await salvarServico(id, { ...d, diaFim: maisDeUmDia ? d.diaFim : '' })
-          if ('erro' in r) return setErro(r.erro)
-          router.push(`/painel/agenda/${r.id}`)
-          router.refresh()
+          const dados = { ...d, diaFim: maisDeUmDia ? d.diaFim : '' }
+          try {
+            const r = await salvarServico(id, dados, novoId.current)
+            if ('erro' in r) return setErro(r.erro)
+            router.push(`/painel/agenda/${r.id}`)
+            router.refresh()
+          } catch (err) {
+            if (!ehFalhaDeRede(err)) return setErro('Não deu certo. Tente de novo.')
+            // Sem internet: guarda no celular e envia quando a internet voltar
+            const nome = clientes.find((c) => c.id === d.clienteId)?.nome ?? d.novaCliente?.nome ?? 'cliente'
+            await guardarPendencia({
+              tipo: 'salvarServico',
+              servicoId: id,
+              novoId: novoId.current,
+              dados,
+              resumo: `${id ? 'Editar' : 'Marcar'} serviço: ${nome}, ${d.dia.split('-').reverse().slice(0, 2).join('/')} às ${d.horaInicio}`,
+            })
+            router.push('/painel/agenda')
+          }
         })
       }}
     >

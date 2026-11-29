@@ -9,7 +9,22 @@ export default function RegistrarApp() {
   const [semInternet, setSemInternet] = useState(false)
 
   useEffect(() => {
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/painel-sw.js', { scope: '/painel' }).catch(() => {})
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker
+        .register('/painel-sw.js', { scope: '/painel' })
+        .then(() => navigator.serviceWorker.ready)
+        .then((reg) => {
+          // Uma vez por abertura do app, com internet: guarda as telas principais para usar sem sinal
+          let jaFeito = false
+          try {
+            jaFeito = sessionStorage.getItem('painel_aquecido') === '1'
+            sessionStorage.setItem('painel_aquecido', '1')
+          } catch {}
+          if (!jaFeito && navigator.onLine)
+            reg.active?.postMessage({ tipo: 'aquecer', urls: ['/painel', '/painel/agenda', '/painel/agenda/novo', '/painel/fotos', '/painel/instagram'] })
+        })
+        .catch(() => {})
+    }
     const atualizar = () => setSemInternet(!navigator.onLine)
     atualizar()
     window.addEventListener('online', atualizar)
