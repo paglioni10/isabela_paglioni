@@ -6,14 +6,21 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "db:gerar": "drizzle-kit generate",
+    "db:migrar": "node scripts/migrar.mjs",
+    "db:estudio": "drizzle-kit studio"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1179.0",
+    "@aws-sdk/s3-request-presigner": "^3.1179.0",
+    "@neondatabase/serverless": "^1.2.2",
     "@sanity/image-url": "^1.2.0",
     "@sanity/locale-pt-br": "^1.1.37",
     "@sanity/orderable-document-list": "^1.5.1",
     "@sanity/ui": "^3.5.5",
     "@sanity/vision": "^4.22.0",
+    "drizzle-orm": "^0.45.4",
     "framer-motion": "^12.38.0",
     "lucide-react": "^0.577.0",
     "next": "16.4.6",
@@ -32,6 +39,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/web-push": "^3.6.4",
     "autoprefixer": "^10.4.20",
+    "drizzle-kit": "^0.31.11",
     "typescript": "~5.9.3"
   }
 }
