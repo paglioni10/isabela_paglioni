@@ -23,6 +23,12 @@ export function somarDias(dia: string, dias: number) {
   return d.toISOString().slice(0, 10)
 }
 
+/** "2026-12-01" → "2027-01-01" (primeiro dia do mês seguinte) */
+export function proximoMes(dia: string) {
+  const [ano, mes] = dia.split('-').map(Number)
+  return mes === 12 ? `${ano + 1}-01-01` : `${ano}-${String(mes + 1).padStart(2, '0')}-01`
+}
+
 /** Segunda-feira da semana de um dia */
 export function inicioDaSemana(dia: string) {
   const semana = new Date(`${dia}T12:00:00Z`).getUTCDay() // 0 = domingo
