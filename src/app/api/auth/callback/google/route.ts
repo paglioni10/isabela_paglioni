@@ -2,7 +2,7 @@
 // sessão se o e-mail estiver cadastrado no painel (npm run usuario).
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
-import { criarSessao, usuarioPorEmail } from '../../../../../lib/sessao'
+import { criarSessao, encerrarSessao, usuarioPorEmail } from '../../../../../lib/sessao'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,8 +13,10 @@ export async function GET(request: Request) {
   const jar = await cookies()
   const state = jar.get('google_state')?.value
   const verifier = jar.get('google_verifier')?.value
+  const volta = jar.get('google_volta')?.value
   jar.delete({ name: 'google_state', path: '/api/auth' })
   jar.delete({ name: 'google_verifier', path: '/api/auth' })
+  jar.delete({ name: 'google_volta', path: '/api/auth' })
 
   const code = url.searchParams.get('code')
   if (url.searchParams.get('error')) return erro('cancelado')
@@ -49,6 +51,9 @@ export async function GET(request: Request) {
   const usuario = await usuarioPorEmail(perfil.email)
   if (!usuario) return erro('sem-acesso')
 
-  await criarSessao(usuario.id, request.headers.get('user-agent'))
-  return NextResponse.redirect(new URL('/painel', request.url))
+  // Login acabou de ser feito com a senha do Google: vale como confirmação recente
+  await encerrarSessao()
+  await criarSessao(usuario.id, request.headers.get('user-agent'), { confirmado: true })
+  const destino = volta && /^\/painel(\/[\w-]*)*$/.test(volta) ? volta : '/painel'
+  return NextResponse.redirect(new URL(destino, request.url))
 }

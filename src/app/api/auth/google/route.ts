@@ -35,5 +35,8 @@ export async function GET(request: Request) {
   }
   res.cookies.set('google_state', state, opts)
   res.cookies.set('google_verifier', verifier, opts)
+  // Para onde voltar depois (só caminhos do próprio painel)
+  const volta = new URL(request.url).searchParams.get('volta')
+  if (volta && /^\/painel(\/[\w-]*)*$/.test(volta)) res.cookies.set('google_volta', volta, opts)
   return res
 }
