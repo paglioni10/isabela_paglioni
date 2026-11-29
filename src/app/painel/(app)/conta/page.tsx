@@ -4,6 +4,8 @@ import { exigirUsuario } from '../../../../lib/sessao'
 import { AparelhosDigital } from '../../digital'
 import Notificacoes from '../../Notificacoes'
 import Sair from './Sair'
+import Link from 'next/link'
+import { ChevronRight, ListChecks } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,6 +29,16 @@ export default async function Conta() {
         <p className="text-lg font-semibold text-gray-900">{usuario.nome}</p>
         <p className="text-base text-gray-500">{usuario.email}</p>
       </div>
+
+      <h2 className="mt-8 font-serif text-2xl font-bold text-gray-900">Ajustes</h2>
+      <Link
+        href="/painel/tipos"
+        className="mt-3 flex min-h-14 items-center gap-3 rounded-2xl bg-white px-5 py-3 ring-1 ring-pink-100 active:bg-pink-50"
+      >
+        <ListChecks className="h-5 w-5 text-pink-700" aria-hidden="true" />
+        <span className="flex-1 text-lg text-gray-900">Tipos de serviço</span>
+        <ChevronRight className="h-5 w-5 text-gray-400" aria-hidden="true" />
+      </Link>
 
       <h2 className="mt-8 font-serif text-2xl font-bold text-gray-900">Notificações</h2>
       <div className="mt-3">
