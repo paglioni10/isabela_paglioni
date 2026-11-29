@@ -1,0 +1,126 @@
+'use client'
+
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { CalendarDays, Camera, Home, Instagram, Mic, Plus, Receipt, UserPlus, Users, X, CalendarPlus } from 'lucide-react'
+import { useEffect, useState } from 'react'
+
+const ABAS = [
+  { href: '/painel', rotulo: 'Hoje', Icone: Home },
+  { href: '/painel/agenda', rotulo: 'Agenda', Icone: CalendarDays },
+  null, // lugar do botão "+"
+  { href: '/painel/clientes', rotulo: 'Clientes', Icone: Users },
+  { href: '/painel/instagram', rotulo: 'Instagram', Icone: Instagram },
+] as const
+
+// Ações do botão "+". As que ainda não existem aparecem com "em breve".
+const ACOES = [
+  { rotulo: 'Falar', detalhe: 'Diga o que precisa: marcar, remarcar, lançar um gasto', Icone: Mic, href: null },
+  { rotulo: 'Novo serviço', detalhe: 'Marcar na agenda', Icone: CalendarPlus, href: null },
+  { rotulo: 'Novo gasto', detalhe: 'Estacionamento, etiquetas, assistente…', Icone: Receipt, href: null },
+  { rotulo: 'Nova cliente', detalhe: 'Cadastrar alguém', Icone: UserPlus, href: null },
+  { rotulo: 'Enviar fotos', detalhe: 'Fotos e vídeos de um serviço', Icone: Camera, href: null },
+] as const
+
+export default function Navegacao() {
+  const pathname = usePathname()
+  const [aberto, setAberto] = useState(false)
+
+  // Fecha o menu ao trocar de tela e com a tecla Esc
+  useEffect(() => setAberto(false), [pathname])
+  useEffect(() => {
+    if (!aberto) return
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setAberto(false)
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [aberto])
+
+  const ativa = (href: string) => (href === '/painel' ? pathname === '/painel' : pathname.startsWith(href))
+
+  return (
+    <>
+      {aberto && (
+        <div className="fixed inset-0 z-40 flex items-end bg-gray-900/40" onClick={() => setAberto(false)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="O que você quer fazer?"
+            className="mx-auto w-full max-w-xl rounded-t-3xl bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-serif text-2xl font-bold text-gray-900">O que você quer fazer?</h2>
+              <button onClick={() => setAberto(false)} className="flex h-12 w-12 items-center justify-center rounded-full active:bg-gray-100" aria-label="Fechar">
+                <X className="h-6 w-6 text-gray-600" />
+              </button>
+            </div>
+            <ul className="mt-3 divide-y divide-gray-100">
+              {ACOES.map(({ rotulo, detalhe, Icone, href }) => {
+                const conteudo = (
+                  <>
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-pink-50">
+                      <Icone className="h-6 w-6 text-pink-700" aria-hidden="true" />
+                    </span>
+                    <span className="flex-1">
+                      <span className="block text-lg font-semibold text-gray-900">{rotulo}</span>
+                      <span className="block text-base text-gray-500">{detalhe}</span>
+                    </span>
+                    {!href && <span className="rounded-full bg-gray-100 px-3 py-1 text-sm text-gray-500">em breve</span>}
+                  </>
+                )
+                return (
+                  <li key={rotulo}>
+                    {href ? (
+                      <Link href={href} className="flex min-h-16 items-center gap-4 py-3 active:bg-pink-50">
+                        {conteudo}
+                      </Link>
+                    ) : (
+                      <div className="flex min-h-16 items-center gap-4 py-3 opacity-60" aria-disabled="true">
+                        {conteudo}
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        </div>
+      )}
+
+      <nav
+        aria-label="Seções do painel"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-pink-100 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+      >
+        <ul className="mx-auto grid max-w-xl grid-cols-5 items-end">
+          {ABAS.map((aba) =>
+            aba === null ? (
+              <li key="mais" className="flex justify-center">
+                <button
+                  onClick={() => setAberto(true)}
+                  aria-label="Adicionar"
+                  aria-haspopup="dialog"
+                  className="mb-3 flex h-16 w-16 -translate-y-3 items-center justify-center rounded-full bg-pink-600 text-white shadow-lg shadow-pink-600/30 active:bg-pink-700"
+                >
+                  <Plus className="h-8 w-8" strokeWidth={2.5} />
+                </button>
+              </li>
+            ) : (
+              <li key={aba.href}>
+                <Link
+                  href={aba.href}
+                  aria-current={ativa(aba.href) ? 'page' : undefined}
+                  className={`flex min-h-16 flex-col items-center justify-center gap-1 text-sm font-medium ${
+                    ativa(aba.href) ? 'text-pink-700' : 'text-gray-500'
+                  }`}
+                >
+                  <aba.Icone className="h-6 w-6" aria-hidden="true" strokeWidth={ativa(aba.href) ? 2.5 : 2} />
+                  {aba.rotulo}
+                </Link>
+              </li>
+            )
+          )}
+        </ul>
+      </nav>
+    </>
+  )
+}
