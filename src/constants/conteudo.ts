@@ -36,7 +36,7 @@ export const SERVICOS: Servico[] = [
     icone: 'PackageOpen',
   },
   {
-    titulo: 'Recém Casados',
+    titulo: 'Recém-casados',
     descricao: 'Organização estratégica da nova casa para que o casal comece esta fase com harmonia e tudo no seu devido lugar.',
     icone: 'Wine',
   },
