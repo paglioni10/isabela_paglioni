@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { CalendarDays, Camera, Home, Instagram, Mic, Plus, Receipt, UserPlus, Users, X, CalendarPlus } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import Voz from './voz/Voz'
 
 const ABAS = [
   { href: '/painel', rotulo: 'Hoje', Icone: Home },
@@ -15,7 +16,7 @@ const ABAS = [
 
 // Ações do botão "+". As que ainda não existem aparecem com "em breve".
 const ACOES = [
-  { rotulo: 'Falar', detalhe: 'Diga o que precisa: marcar, remarcar, lançar um gasto', Icone: Mic, href: null },
+  { rotulo: 'Falar', detalhe: 'Diga o que precisa: marcar, remarcar, perguntar da agenda', Icone: Mic, href: 'voz' },
   { rotulo: 'Novo serviço', detalhe: 'Marcar na agenda', Icone: CalendarPlus, href: '/painel/agenda/novo' },
   { rotulo: 'Novo gasto', detalhe: 'Estacionamento, etiquetas, assistente…', Icone: Receipt, href: null },
   { rotulo: 'Nova cliente', detalhe: 'Cadastrar alguém', Icone: UserPlus, href: '/painel/clientes/nova' },
@@ -25,12 +26,17 @@ const ACOES = [
 export default function Navegacao() {
   const pathname = usePathname()
   const [aberto, setAberto] = useState(false)
+  const [voz, setVoz] = useState(false)
+  const fechar = () => {
+    setAberto(false)
+    setVoz(false)
+  }
 
   // Fecha o menu ao trocar de tela e com a tecla Esc
-  useEffect(() => setAberto(false), [pathname])
+  useEffect(() => fechar(), [pathname])
   useEffect(() => {
     if (!aberto) return
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setAberto(false)
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && fechar()
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
   }, [aberto])
@@ -40,20 +46,25 @@ export default function Navegacao() {
   return (
     <>
       {aberto && (
-        <div className="fixed inset-0 z-40 flex items-end bg-gray-900/40" onClick={() => setAberto(false)}>
+        <div className="fixed inset-0 z-40 flex items-end bg-gray-900/40" onClick={fechar}>
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="O que você quer fazer?"
-            className="mx-auto w-full max-w-xl rounded-t-3xl bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-5"
+            aria-label={voz ? 'Falar' : 'O que você quer fazer?'}
+            className="mx-auto max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h2 className="font-serif text-2xl font-bold text-gray-900">O que você quer fazer?</h2>
-              <button onClick={() => setAberto(false)} className="flex h-12 w-12 items-center justify-center rounded-full active:bg-gray-100" aria-label="Fechar">
+              <h2 className="font-serif text-2xl font-bold text-gray-900">{voz ? 'O que você precisa?' : 'O que você quer fazer?'}</h2>
+              <button onClick={fechar} className="flex h-12 w-12 items-center justify-center rounded-full active:bg-gray-100" aria-label="Fechar">
                 <X className="h-6 w-6 text-gray-600" />
               </button>
             </div>
+            {voz ? (
+              <div className="mt-3">
+                <Voz aoFechar={fechar} />
+              </div>
+            ) : (
             <ul className="mt-3 divide-y divide-gray-100">
               {ACOES.map(({ rotulo, detalhe, Icone, href }) => {
                 const conteudo = (
@@ -70,7 +81,11 @@ export default function Navegacao() {
                 )
                 return (
                   <li key={rotulo}>
-                    {href ? (
+                    {href === 'voz' ? (
+                      <button onClick={() => setVoz(true)} className="flex min-h-16 w-full items-center gap-4 py-3 text-left active:bg-pink-50">
+                        {conteudo}
+                      </button>
+                    ) : href ? (
                       <Link href={href} className="flex min-h-16 items-center gap-4 py-3 active:bg-pink-50">
                         {conteudo}
                       </Link>
@@ -83,6 +98,7 @@ export default function Navegacao() {
                 )
               })}
             </ul>
+            )}
           </div>
         </div>
       )}
