@@ -11,7 +11,8 @@
     "db:migrar": "node scripts/migrar.mjs",
     "db:estudio": "drizzle-kit studio",
     "usuario": "node scripts/usuario.mjs",
-    "r2:cors": "node scripts/r2-cors.mjs"
+    "r2:cors": "node scripts/r2-cors.mjs",
+    "migrar:sanity": "node scripts/migrar-sanity.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1179.0",
