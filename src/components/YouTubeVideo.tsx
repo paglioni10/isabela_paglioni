@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { Play } from 'lucide-react'
-import { getYouTubeId } from '../sanity/lib/youtube'
+import { getYouTubeId } from '../lib/youtube'
 
 // Mostra só a capa do vídeo e carrega o player do YouTube ao clicar.
 // Cada player embutido pesa ~1 MB; com 10 vídeos na página isso deixava o site lento.

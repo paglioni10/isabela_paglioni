@@ -4,7 +4,7 @@ import { BABY_STEPS, HOME_STEPS, MOVE_STEPS } from './steps'
 export type ServicePage = {
   slug: string
   name: string // nome curto, usado em links e no breadcrumb
-  serviceTitle: string // título do serviço no painel (liga o card da página inicial)
+  serviceTitle: string // título do serviço em src/constants/conteudo.ts (liga o card da página inicial)
   metaTitle: string
   metaDescription: string
   h1: string
@@ -12,7 +12,7 @@ export type ServicePage = {
   steps: { title: string; text: string }[]
   // Seção com detalhes práticos (tempo, quando chamar, dicas). Título em duas partes: normal + itálico rosa
   details?: { heading: [string, string]; items: { title: string; text: string }[] }
-  photoCategories: string[] // categorias do portfólio no Sanity
+  photoCategories: string[] // categorias do portfólio (src/constants/conteudo.ts)
   photosTitle: string
   faqs: FaqItem[]
   whatsappMessage: string

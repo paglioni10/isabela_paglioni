@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { defineType, defineField } from 'sanity'
 import { MessageCircleHeart } from 'lucide-react'
-import { getYouTubeId, getYouTubeThumb } from '../lib/youtube'
+import { getYouTubeId, getYouTubeThumb } from '../../lib/youtube'
 
 export default defineType({
   name: 'testimonial',

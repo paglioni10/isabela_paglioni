@@ -9,36 +9,14 @@ import Contact from '../components/Contact'
 import StructuredData from '../components/StructuredData'
 import MoveService from '../components/MoveService'
 import Faq from '../components/Faq'
-import { client } from '../sanity/lib/client'
+import { SERVICOS } from '../constants/conteudo'
 
-// Busca o conteúdo do painel de novo a cada minuto (edições aparecem sem republicar)
-export const revalidate = 60
-
-async function getData() {
-  try {
-    const services = await client.fetch(`*[_type == "service"] | order(orderRank asc, title asc) { title, description, icon }`)
-    const projects = await client.fetch(`*[_type == "portfolio"] | order(orderRank asc, title asc) { _id, title, category, mainImage }`)
-    const testimonials = await client.fetch(`*[_type == "testimonial"]{ clientName, videoUrl, image, quote }`)
-    const tips = await client.fetch(`*[_type == "dicas"]{ title, videoUrl }`)
-
-    return {
-      services: services || [],
-      projects: projects || [],
-      testimonials: testimonials || [],
-      tips: tips || []
-    }
-  } catch (error) {
-    console.error("Erro ao carregar dados do Sanity:", error)
-    return { services: [], projects: [], testimonials: [], tips: [] }
-  }
-}
-
-export default async function Home() {
-  const { services, projects, testimonials, tips } = await getData()
-
+// Página estática: o conteúdo está no código (src/constants), então é gerada uma vez
+// no deploy e servida pronta, sem consultar nada a cada visita.
+export default function Home() {
   return (
     <>
-      <StructuredData services={services} />
+      <StructuredData services={SERVICOS.map((s) => ({ title: s.titulo, description: s.descricao }))} />
 
       {/* 1. Introdução */}
       <Hero />
@@ -47,24 +25,24 @@ export default async function Home() {
       <About />
 
       {/* 3. Serviços */}
-      <Services services={services} />
+      <Services />
 
       {/* Carro-chefe: organização de mudança */}
       <MoveService />
 
-      {/* 4. O seu Processo de Trabalho */}
+      {/* 4. Processo de trabalho */}
       <Process />
 
-      {/* 5. Portfólio / Projetos */}
-      <Portfolio projects={projects} />
+      {/* 5. Portfólio */}
+      <Portfolio />
 
-      {/* 6. Depoimentos das Clientes */}
-      <Testimonials data={testimonials} />
+      {/* 6. Depoimentos das clientes */}
+      <Testimonials />
 
-      {/* 7. Dicas de Organização (Upload Direto) */}
-      <Tips tips={tips} />
+      {/* 7. Dicas de organização */}
+      <Tips />
 
-      {/* 8. Contato e seu Rodapé */}
+      {/* 8. Perguntas frequentes, contato e rodapé */}
       <Faq />
 
       <Contact />

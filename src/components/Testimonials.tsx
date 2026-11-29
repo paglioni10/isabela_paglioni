@@ -1,7 +1,8 @@
 import YouTubeVideo from './YouTubeVideo'
+import { DEPOIMENTOS } from '../constants/conteudo'
 
-export default function Testimonials({ data }: { data: any[] }) {
-  if (!data || data.length === 0) return null
+export default function Testimonials() {
+  const data = DEPOIMENTOS.map((d) => ({ clientName: d.titulo, videoUrl: d.youtube, quote: null as string | null }))
 
   return (
     <section id="depoimentos" className="py-24 bg-white">

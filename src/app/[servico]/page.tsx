@@ -2,13 +2,11 @@ import type { Metadata } from 'next'
 import Image from 'next/image'
 import { notFound } from 'next/navigation'
 import { ChevronDown } from 'lucide-react'
-import { client } from '../../sanity/lib/client'
-import { urlFor } from '../../sanity/lib/image'
 import { SITE_CONTENT } from '../../constants/content'
 import { SERVICE_PAGES, getServicePage } from '../../constants/servicePages'
+import { PORTFOLIO, altDaFoto } from '../../constants/conteudo'
 
-// Busca o conteúdo do painel de novo a cada minuto
-export const revalidate = 60
+// Páginas estáticas, geradas no deploy
 export const dynamicParams = false
 
 export function generateStaticParams() {
@@ -43,18 +41,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
-type Photo = { _id: string; title?: string; category?: string; mainImage?: unknown }
-
-async function getPhotos(categories: string[]): Promise<Photo[]> {
-  try {
-    return await client.fetch(
-      `*[_type == "portfolio" && category in $categories && defined(mainImage)] | order(orderRank asc)[0...9]{ _id, title, category, mainImage }`,
-      { categories }
-    )
-  } catch {
-    return []
-  }
-}
+/** Até 9 fotos do portfólio das categorias ligadas a esta página */
+const getPhotos = (categories: string[]) => PORTFOLIO.filter((p) => categories.includes(p.categoria)).slice(0, 9)
 
 const link = 'text-[#BE185D] font-bold underline underline-offset-4 hover:text-gray-900'
 
@@ -62,7 +50,7 @@ export default async function ServicePageRoute({ params }: Props) {
   const page = getServicePage((await params).servico)
   if (!page) notFound()
 
-  const photos = await getPhotos(page.photoCategories)
+  const photos = getPhotos(page.photoCategories)
   const { url } = SITE_CONTENT
   const pageUrl = `${url}/${page.slug}`
   const whatsappUrl = `https://wa.me/5548984863549?text=${encodeURIComponent(page.whatsappMessage)}`
@@ -177,10 +165,10 @@ export default async function ServicePageRoute({ params }: Props) {
             </h2>
             <ul className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
               {photos.map((photo) => (
-                <li key={photo._id} className="relative aspect-[4/5] rounded-[20px] sm:rounded-[28px] overflow-hidden bg-gray-100">
+                <li key={photo.imagem} className="relative aspect-[4/5] rounded-[20px] sm:rounded-[28px] overflow-hidden bg-gray-100">
                   <Image
-                    src={urlFor(photo.mainImage).width(800).url()}
-                    alt={photo.title || `Ambiente organizado: ${photo.category}`}
+                    src={photo.imagem}
+                    alt={altDaFoto(photo.categoria)}
                     fill
                     sizes="(min-width: 1024px) 380px, 50vw"
                     className="object-cover"

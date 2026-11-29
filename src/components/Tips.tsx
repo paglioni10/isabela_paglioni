@@ -1,7 +1,8 @@
 import YouTubeVideo from './YouTubeVideo'
+import { DICAS } from '../constants/conteudo'
 
-export default function Tips({ tips }: { tips: any[] }) {
-  if (!tips || tips.length === 0) return null
+export default function Tips() {
+  const tips = DICAS.map((d) => ({ title: d.titulo, videoUrl: d.youtube }))
 
   return (
     <section id="dicas" className="py-24 bg-[#FFF5F7]">
