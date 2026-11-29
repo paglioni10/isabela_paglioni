@@ -109,6 +109,27 @@ export async function adicionar(arquivos: File[]) {
   void processar()
 }
 
+/**
+ * Arquivos que vieram da galeria (Compartilhar → Painel da Isa) e o service
+ * worker guardou: entram na fila e saem da área de recebidos.
+ */
+export async function puxarCompartilhados() {
+  const db = await abrir()
+  const arquivos = await new Promise<File[]>((ok, falha) => {
+    const t = db.transaction('compartilhados', 'readwrite')
+    const loja = t.objectStore('compartilhados')
+    const pedido = loja.getAll()
+    pedido.onsuccess = () => {
+      loja.clear()
+    }
+    t.oncomplete = () => ok(pedido.result as File[])
+    t.onerror = () => falha(t.error)
+  })
+  db.close()
+  if (arquivos.length) await adicionar(arquivos)
+  return arquivos.length
+}
+
 // ── Envio ───────────────────────────────────────────────────────────
 
 let rodando = false

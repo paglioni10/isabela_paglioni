@@ -1,9 +1,9 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Camera, CircleAlert, Film, Image as ImageIcon, WifiOff, X } from 'lucide-react'
-import { adicionar, removerDaFila } from './fila'
+import { adicionar, puxarCompartilhados, removerDaFila } from './fila'
 import { usandoDadosMoveis } from './envio'
 import { useFila } from './useFila'
 
@@ -14,10 +14,24 @@ export default function Enviar() {
   const entrada = useRef<HTMLInputElement>(null)
   const fila = useFila()
 
+  const [recebidos, setRecebidos] = useState<string | null>(null)
+
   // Cada arquivo que termina de subir aparece na grade de enviados
   useEffect(() => {
     if (fila.concluidos > 0) router.refresh()
   }, [fila.concluidos, router])
+
+  // Veio da galeria (Compartilhar → Painel da Isa): coloca os arquivos na fila
+  useEffect(() => {
+    const aviso = new URLSearchParams(window.location.search).get('compartilhados')
+    puxarCompartilhados()
+      .then((n) => {
+        if (aviso === 'erro') setRecebidos('Não deu para receber os arquivos da galeria. Abra o app uma vez e compartilhe de novo.')
+        else if (n > 0) setRecebidos(`${n} ${n === 1 ? 'arquivo recebido' : 'arquivos recebidos'} da galeria.`)
+      })
+      .catch(() => {})
+    if (aviso) router.replace('/painel/fotos', { scroll: false })
+  }, [router])
 
   function escolher(arquivos: FileList | null) {
     if (!arquivos?.length) return
@@ -52,7 +66,16 @@ export default function Enviar() {
         <Camera className="h-6 w-6" aria-hidden="true" />
         Escolher fotos e vídeos
       </button>
-      <p className="mt-2 text-base text-gray-500">Funciona sem internet: os arquivos ficam guardados no celular e sobem sozinhos depois.</p>
+      <p className="mt-2 text-base text-gray-500">
+        Funciona sem internet: os arquivos ficam guardados no celular e sobem sozinhos depois. Também dá para mandar direto da galeria:
+        selecione as fotos, toque em Compartilhar e escolha Painel da Isa.
+      </p>
+
+      {recebidos && (
+        <p role="status" className="mt-4 rounded-2xl bg-white px-4 py-3 text-base text-gray-800 ring-1 ring-pink-200">
+          {recebidos}
+        </p>
+      )}
 
       {fila.esperandoInternet && fila.itens.some((i) => !i.erro) && (
         <p role="status" className="mt-4 flex items-center gap-2 rounded-2xl bg-gray-900 px-4 py-3 text-base text-white">

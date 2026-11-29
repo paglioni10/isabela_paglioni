@@ -29,8 +29,13 @@ self.addEventListener('activate', (event) => {
 
 // ── Sem internet ────────────────────────────────────────────────────
 
+// No desenvolvimento os arquivos não mudam de nome a cada alteração: guardá-los
+// mostraria código antigo. Na Vercel cada deploy gera nomes novos.
+const DESENVOLVIMENTO = self.location.hostname === 'localhost'
+
 const ehArquivo = (url) =>
-  url.pathname.startsWith('/_next/static/') || /^\/painel\/[\w-]+\.(png|webmanifest)$/.test(url.pathname) || url.pathname === '/favicon.ico'
+  !DESENVOLVIMENTO &&
+  (url.pathname.startsWith('/_next/static/') || /^\/painel\/[\w-]+\.(png|webmanifest)$/.test(url.pathname) || url.pathname === '/favicon.ico')
 
 async function arquivo(request) {
   const cache = await caches.open(CACHE_ARQUIVOS)
@@ -41,13 +46,16 @@ async function arquivo(request) {
   return resposta
 }
 
+// No computador de desenvolvimento as telas demoram a ser montadas: lá não há limite de tempo
+const LIMITE_MS = DESENVOLVIMENTO ? 120000 : 6000
+
 async function tela(request, url) {
   const cache = await caches.open(CACHE_TELAS)
   try {
-    // Internet primeiro; se demorar mais de 6 s (sinal fraco), usa a versão guardada
+    // Internet primeiro; se demorar demais (sinal fraco), usa a versão guardada
     const resposta = await Promise.race([
       fetch(request),
-      new Promise((_, falha) => setTimeout(() => falha(new Error('lento')), 6000)),
+      new Promise((_, falha) => setTimeout(() => falha(new Error('lento')), LIMITE_MS)),
     ])
     const guardar = resposta.ok && !resposta.redirected && !NAO_GUARDAR.some((p) => url.pathname.startsWith(p))
     if (guardar) cache.put(url.pathname, resposta.clone())
@@ -57,8 +65,48 @@ async function tela(request, url) {
   }
 }
 
+// ── Compartilhar da galeria ─────────────────────────────────────────
+// Na galeria do Android: selecionar fotos → Compartilhar → Painel da Isa.
+// Os arquivos ficam guardados no celular e a tela de fotos coloca na fila de envio.
+
+function abrirBanco() {
+  return new Promise((ok, falha) => {
+    const pedido = indexedDB.open('painel-isa', 1)
+    // Mesmas lojas criadas pelo app (fotos/fila.ts)
+    pedido.onupgradeneeded = () => {
+      const db = pedido.result
+      if (!db.objectStoreNames.contains('fila')) db.createObjectStore('fila', { keyPath: 'id' })
+      if (!db.objectStoreNames.contains('compartilhados')) db.createObjectStore('compartilhados', { autoIncrement: true })
+    }
+    pedido.onsuccess = () => ok(pedido.result)
+    pedido.onerror = () => falha(pedido.error)
+  })
+}
+
+async function receberCompartilhados(request) {
+  try {
+    const dados = await request.formData()
+    const arquivos = dados.getAll('arquivos').filter((a) => a instanceof File && a.size > 0)
+    const db = await abrirBanco()
+    await new Promise((ok, falha) => {
+      const t = db.transaction('compartilhados', 'readwrite')
+      for (const arquivo of arquivos) t.objectStore('compartilhados').add(arquivo)
+      t.oncomplete = ok
+      t.onerror = () => falha(t.error)
+    })
+    db.close()
+    return Response.redirect(`/painel/fotos?compartilhados=${arquivos.length}`, 303)
+  } catch {
+    return Response.redirect('/painel/fotos?compartilhados=erro', 303)
+  }
+}
+
 self.addEventListener('fetch', (event) => {
-  if (!NO_PAINEL_NOVO || event.request.method !== 'GET') return
+  if (!NO_PAINEL_NOVO) return
+  if (event.request.method === 'POST' && new URL(event.request.url).pathname === '/painel/compartilhar') {
+    return event.respondWith(receberCompartilhados(event.request))
+  }
+  if (event.request.method !== 'GET') return
   const url = new URL(event.request.url)
   if (url.origin !== self.location.origin) return // fotos do R2 e afins: direto
   if (ehArquivo(url)) return event.respondWith(arquivo(event.request))
