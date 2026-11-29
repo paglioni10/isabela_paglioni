@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { and, asc, eq, ilike, or, sql } from 'drizzle-orm'
-import { ChevronRight, Search, UserPlus } from 'lucide-react'
+import { ChevronRight, Contact, Search, UserPlus } from 'lucide-react'
 import { db, schema } from '../../../../db'
 import { exigirUsuario } from '../../../../lib/sessao'
 import { formatarTelefone, normalizar } from '../../../../lib/clientes'
@@ -53,7 +53,12 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
         </Link>
       </div>
 
-      <form role="search" className="relative mt-5">
+      <Link href="/painel/clientes/importar" className="mt-3 flex min-h-11 items-center gap-2 text-base font-semibold text-pink-700">
+        <Contact className="h-5 w-5" aria-hidden="true" />
+        Importar dos contatos do celular
+      </Link>
+
+      <form role="search" className="relative mt-3">
         <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" aria-hidden="true" />
         <input
           type="search"
