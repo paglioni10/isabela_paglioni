@@ -121,10 +121,103 @@ export const midias = pgTable(
     duracaoSegundos: integer(),
     /** Ainda subindo (pendente) ou já confirmado no bucket (pronta) */
     estado: text({ enum: ['pendente', 'pronta'] }).notNull().default('pendente'),
+    /** De qual serviço e cliente é (fotos do trabalho) */
+    servicoId: uuid().references(() => servicos.id, { onDelete: 'set null' }),
+    clienteId: uuid().references(() => clientes.id, { onDelete: 'set null' }),
+    momento: text({ enum: ['antes', 'depois'] }),
     criadoPor: uuid().references(() => usuarios.id, { onDelete: 'set null' }),
     criadoEm: criadoEm(),
   },
-  (t) => [index('midias_empresa').on(t.empresaId, t.criadoEm)]
+  (t) => [index('midias_empresa').on(t.empresaId, t.criadoEm), index('midias_servico').on(t.servicoId)]
+)
+
+// ── Clientes e agenda ───────────────────────────────────────────────
+
+export const ORIGENS_CLIENTE = ['indicacao', 'instagram', 'google', 'site', 'whatsapp', 'outro'] as const
+
+export const clientes = pgTable(
+  'clientes',
+  {
+    id: id(),
+    empresaId: empresaId(),
+    nome: text().notNull(),
+    /** Nome sem acentos e em minúsculas, para a busca */
+    nomeBusca: text().notNull(),
+    /** Só os dígitos, com DDI (ex.: 5548999998888) */
+    telefone: text(),
+    email: text(),
+    aniversarioDia: integer(),
+    aniversarioMes: integer(),
+    /** Opcional: muita gente não diz o ano */
+    anoNascimento: integer(),
+    /** Recebe a mensagem de Dia das Mães */
+    ehMae: boolean().notNull().default(false),
+    endereco: text(),
+    bairro: text(),
+    cidade: text(),
+    /** De onde veio: indicação, Instagram, Google... */
+    origem: text({ enum: ORIGENS_CLIENTE }),
+    /** Detalhe da origem (ex.: indicada pela Carla) */
+    origemDetalhe: text(),
+    instagram: text(),
+    /** Autorizou o uso de fotos da casa no Instagram e no site */
+    autorizaImagem: boolean().notNull().default(false),
+    /** Autorizou ser marcada nos posts */
+    autorizaMarcacao: boolean().notNull().default(false),
+    observacoes: text(),
+    criadoEm: criadoEm(),
+    atualizadoEm: timestamp({ withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [index('clientes_busca').on(t.empresaId, t.nomeBusca), index('clientes_telefone').on(t.empresaId, t.telefone)]
+)
+
+/** Tipos de serviço (mudança, closet...). Editáveis; servem para agenda, margem e periodicidade. */
+export const tiposServico = pgTable('tipos_servico', {
+  id: id(),
+  empresaId: empresaId(),
+  nome: text().notNull(),
+  ordem: integer().notNull().default(0),
+  ativo: boolean().notNull().default(true),
+  /** Depois de quantos dias costuma valer a pena oferecer de novo (manutenção) */
+  retornoDias: integer(),
+  criadoEm: criadoEm(),
+})
+
+export const STATUS_SERVICO = ['marcado', 'finalizado', 'cancelado'] as const
+
+/** Agenda: cada serviço marcado com uma cliente */
+export const servicos = pgTable(
+  'servicos',
+  {
+    id: id(),
+    empresaId: empresaId(),
+    clienteId: uuid()
+      .notNull()
+      .references(() => clientes.id, { onDelete: 'cascade' }),
+    tipoId: uuid().references(() => tiposServico.id, { onDelete: 'set null' }),
+    inicio: timestamp({ withTimezone: true }).notNull(),
+    /** Fim previsto (serviços de vários dias, como mudança) */
+    fim: timestamp({ withTimezone: true }),
+    /** Endereço do serviço (na mudança, pode ser a casa nova) */
+    endereco: text(),
+    status: text({ enum: STATUS_SERVICO }).notNull().default('marcado'),
+    /** Valor combinado, em centavos */
+    valorCentavos: integer(),
+    /** Quem vai junto (nomes das assistentes) */
+    assistentes: text(),
+    observacoes: text(),
+    finalizadoEm: timestamp({ withTimezone: true }),
+    canceladoEm: timestamp({ withTimezone: true }),
+    criadoEm: criadoEm(),
+    atualizadoEm: timestamp({ withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [index('servicos_agenda').on(t.empresaId, t.inicio), index('servicos_cliente').on(t.clienteId)]
 )
 
 // ── Instagram ───────────────────────────────────────────────────────
