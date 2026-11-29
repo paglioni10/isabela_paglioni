@@ -11,7 +11,7 @@ web
 - **Primary:** women and families in Florianópolis and region who want their home organized — closets, kitchens, pantries, laundry, china cabinets, home offices. They usually arrive from Instagram or a referral, on a phone, deciding whether to trust someone with their private spaces.
 - **Life-transition clients:** people expecting a baby (nursery and layette), newlyweds setting up a new home, and people moving (pre- and post-move).
 - Secondary, not the focus of persuasion: inclusive organization clients and online consultancy clients from other cities.
-- Content editor: Isabela herself, non-technical, updates the site through the Sanity panel at `/admin`.
+- Site content is edited in code by Nicolas (her son). Isabela, non-technical, uses the private app at `/painel` (clients, schedule, photos, Instagram approval) on her Android phone.
 
 ## Product Purpose
 
@@ -34,8 +34,8 @@ A one-page site for Isabela Paglioni, a professional organizer (personal organiz
 
 ## Capabilities and Constraints
 
-- Next.js (App Router) + Tailwind + Framer Motion, deployed on Vercel (`isabela-paglioni.vercel.app`).
-- Services, portfolio, testimonials, and tips come from Sanity (project `hw8ndejd`, dataset `production`); Isabela orders services and portfolio photos by drag and drop.
+- Next.js (App Router) + Tailwind + Framer Motion, deployed on Vercel (`www.isapaglioni.com.br`).
+- Services, portfolio, testimonials, and tips live in code (`src/constants/conteudo.ts`); portfolio photos in `public/portfolio/`.
 - Portfolio categories: Cozinha, Closet, Baby, Escritório, Mudança, Lavanderia, Cristaleira, Despensa.
 - Services currently offered: Organização Residencial, Organização Baby, Recém-Casados, Pré e Pós-Mudança, Organização Inclusiva, Consultoria Online.
 - Testimonials and tips are YouTube videos (mostly vertical Shorts).
@@ -51,8 +51,8 @@ A one-page site for Isabela Paglioni, a professional organizer (personal organiz
 ## Evidence on Hand
 
 - Photos of Isabela: `public/foto_isa.jpg`, `public/foto_isa_1.jpg`.
-- 15 real project photos in Sanity (portfolio).
-- Client video testimonials and tip videos on YouTube (Sanity).
+- 15 real project photos (portfolio, `public/portfolio/`).
+- Client video testimonials and tip videos on YouTube (links in `src/constants/conteudo.ts`).
 - Methodology video: YouTube `AqojyTG500g`.
 - Numbers confirmed by the owner (2026-09-23): "+100 projetos" and "5★ avaliação".
 - Absences: no published prices, no written testimonials, no certifications or press mentions. Do not invent any of these.
