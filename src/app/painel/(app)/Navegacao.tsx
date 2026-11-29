@@ -16,9 +16,9 @@ const ABAS = [
 // Ações do botão "+". As que ainda não existem aparecem com "em breve".
 const ACOES = [
   { rotulo: 'Falar', detalhe: 'Diga o que precisa: marcar, remarcar, lançar um gasto', Icone: Mic, href: null },
-  { rotulo: 'Novo serviço', detalhe: 'Marcar na agenda', Icone: CalendarPlus, href: null },
+  { rotulo: 'Novo serviço', detalhe: 'Marcar na agenda', Icone: CalendarPlus, href: '/painel/agenda/novo' },
   { rotulo: 'Novo gasto', detalhe: 'Estacionamento, etiquetas, assistente…', Icone: Receipt, href: null },
-  { rotulo: 'Nova cliente', detalhe: 'Cadastrar alguém', Icone: UserPlus, href: null },
+  { rotulo: 'Nova cliente', detalhe: 'Cadastrar alguém', Icone: UserPlus, href: '/painel/clientes/nova' },
   { rotulo: 'Enviar fotos', detalhe: 'Fotos e vídeos de um serviço', Icone: Camera, href: '/painel/fotos' },
 ] as const
 

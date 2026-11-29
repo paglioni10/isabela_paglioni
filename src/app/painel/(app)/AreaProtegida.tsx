@@ -6,6 +6,30 @@ import { Fingerprint, Lock } from 'lucide-react'
 import { browserSupportsWebAuthn } from '@simplewebauthn/browser'
 import { usarDigital } from '../digital'
 
+/** Botão pequeno para mostrar um dado protegido (ex.: valor) confirmando a digital ali mesmo */
+export function VerComDigital({ texto = 'Ver com a digital' }: { texto?: string }) {
+  const router = useRouter()
+  const [ocupado, setOcupado] = useState(false)
+  return (
+    <button
+      type="button"
+      disabled={ocupado}
+      onClick={async () => {
+        setOcupado(true)
+        try {
+          await usarDigital()
+          router.refresh()
+        } catch {}
+        setOcupado(false)
+      }}
+      className="flex min-h-11 items-center gap-2 text-base font-semibold text-pink-700 disabled:opacity-60"
+    >
+      <Fingerprint className="h-5 w-5" aria-hidden="true" />
+      {texto}
+    </button>
+  )
+}
+
 /**
  * Tela mostrada antes do financeiro e dos dados das clientes, quando a digital
  * não foi confirmada nos últimos minutos. Quem não tem digital no aparelho
