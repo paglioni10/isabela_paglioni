@@ -1,4 +1,5 @@
 import { exigirUsuario } from '../../../lib/sessao'
+import { OfertaDigital } from '../digital'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,6 +17,7 @@ export default async function Hoje() {
         {saudacao()}, {usuario.nome}
       </h1>
       <p className="mt-3 text-lg text-gray-600">O painel novo está sendo montado. Em breve, o seu dia aparece aqui.</p>
+      <OfertaDigital />
     </section>
   )
 }

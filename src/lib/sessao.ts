@@ -25,10 +25,17 @@ export type Usuario = {
 
 const hash = (token: string) => createHash('sha256').update(token).digest('base64url')
 
-export async function criarSessao(usuarioId: string, aparelho: string | null) {
+/** Abre uma sessão. Quem entra pela digital já fica confirmado (libera as áreas protegidas). */
+export async function criarSessao(usuarioId: string, aparelho: string | null, { confirmado = false } = {}) {
   const token = randomBytes(32).toString('base64url')
   const expiraEm = new Date(Date.now() + DURACAO_MS)
-  await db.insert(schema.sessoes).values({ tokenHash: hash(token), usuarioId, expiraEm, aparelho: aparelho?.slice(0, 200) })
+  await db.insert(schema.sessoes).values({
+    tokenHash: hash(token),
+    usuarioId,
+    expiraEm,
+    aparelho: aparelho?.slice(0, 200),
+    confirmadoEm: confirmado ? new Date() : null,
+  })
   await db.update(schema.usuarios).set({ ultimoAcesso: new Date() }).where(eq(schema.usuarios.id, usuarioId))
   ;(await cookies()).set(COOKIE, token, {
     httpOnly: true,
@@ -74,6 +81,13 @@ export async function exigirUsuario(): Promise<Usuario> {
   const usuario = await usuarioAtual()
   if (!usuario) redirect('/painel/entrar')
   return usuario
+}
+
+/** Marca a sessão atual como confirmada pela digital agora. */
+export async function confirmarSessao() {
+  const token = (await cookies()).get(COOKIE)?.value
+  if (!token) return
+  await db.update(schema.sessoes).set({ confirmadoEm: new Date() }).where(eq(schema.sessoes.tokenHash, hash(token)))
 }
 
 export async function encerrarSessao() {

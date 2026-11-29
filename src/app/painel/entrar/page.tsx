@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { usuarioAtual } from '../../../lib/sessao'
+import { EntrarComDigital } from '../digital'
 
 export const metadata: Metadata = { title: 'Entrar · Painel da Isa', robots: { index: false, follow: false } }
 
@@ -28,9 +29,11 @@ export default async function Entrar({ searchParams }: { searchParams: Promise<{
           </p>
         )}
 
+        <EntrarComDigital />
+
         <a
           href="/api/auth/google"
-          className="mt-8 flex min-h-14 w-full items-center justify-center gap-3 rounded-2xl bg-white px-6 text-lg font-semibold text-gray-900 shadow-sm ring-1 ring-gray-300 active:bg-gray-50"
+          className="mt-4 flex min-h-14 w-full items-center justify-center gap-3 rounded-2xl bg-white px-6 text-lg font-semibold text-gray-900 shadow-sm ring-1 ring-gray-300 active:bg-gray-50"
         >
           <svg aria-hidden="true" viewBox="0 0 48 48" className="h-6 w-6">
             <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
