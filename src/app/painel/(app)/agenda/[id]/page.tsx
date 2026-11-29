@@ -11,6 +11,7 @@ import { db, schema } from '../../../../../db'
 import { linkDeLeitura } from '../../../../../lib/r2'
 import AcoesServico from './Acoes'
 import Finalizar from './Finalizar'
+import Ir from '../../Ir'
 import { VerComDigital } from '../../AreaProtegida'
 
 export const dynamic = 'force-dynamic'
@@ -86,6 +87,11 @@ export default async function Servico({ params }: { params: Promise<{ id: string
           Ficha
         </Link>
       </div>
+      {s.endereco && s.status === 'marcado' && (
+        <div className="mt-2">
+          <Ir endereco={s.endereco} />
+        </div>
+      )}
 
       <dl className="mt-6 divide-y divide-pink-50 rounded-2xl bg-white ring-1 ring-pink-100">
         {s.endereco && (

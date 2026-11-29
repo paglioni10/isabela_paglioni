@@ -1,6 +1,10 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { AtSign, Cake, Check, MapPin, MessageCircle, Pencil, Phone, X } from 'lucide-react'
+import { AtSign, CalendarPlus, Cake, Check, ChevronRight, MapPin, MessageCircle, Pencil, Phone, X } from 'lucide-react'
+import { historicoDaCliente, periodicidadePorExtenso } from '../../../../../lib/historico'
+import { NOMES_STATUS } from '../../../../../lib/agenda'
+import { diaCurto, hojeSP, horaSP, partesSP } from '../../../../../lib/datas'
+import Ir from '../../Ir'
 import { exigirUsuario } from '../../../../../lib/sessao'
 import { buscarCliente } from '../../../../../lib/cliente-busca'
 import { MESES, NOMES_ORIGEM, formatarTelefone, linkWhatsApp } from '../../../../../lib/clientes'
@@ -19,6 +23,7 @@ export default async function FichaCliente({ params }: { params: Promise<{ id: s
   const aniversario =
     c.aniversarioDia && c.aniversarioMes ? `${c.aniversarioDia} de ${MESES[c.aniversarioMes - 1]}${c.anoNascimento ? ` de ${c.anoNascimento}` : ''}` : null
   const endereco = [c.endereco, c.bairro, c.cidade].filter(Boolean).join(', ')
+  const h = await historicoDaCliente(usuario.empresaId, c.id)
 
   return (
     <section>
@@ -53,6 +58,37 @@ export default async function FichaCliente({ params }: { params: Promise<{ id: s
           </a>
         </div>
       )}
+
+      <div className="mt-5 rounded-2xl bg-white px-5 py-4 ring-1 ring-pink-100">
+        <p className="text-lg text-gray-900">
+          <strong>{h.feitos === 0 ? 'Nenhum serviço feito ainda' : `${h.feitos} ${h.feitos === 1 ? 'serviço feito' : 'serviços feitos'}`}</strong>
+          {h.mediaDias && <> · volta {periodicidadePorExtenso(h.mediaDias)}</>}
+        </p>
+        {h.ultimo && (
+          <p className="mt-1 text-base text-gray-600">
+            Último: {h.ultimo.tipo ?? 'serviço'} em {diaCurto(partesSP(h.ultimo.inicio).dia)}/{partesSP(h.ultimo.inicio).dia.slice(0, 4)}
+          </p>
+        )}
+        {h.proximo && (
+          <p className="mt-1 text-base font-semibold text-pink-800">
+            Próximo: {h.proximo.tipo ?? 'serviço'} em {diaCurto(partesSP(h.proximo.inicio).dia)}, {horaSP(h.proximo.inicio)}
+          </p>
+        )}
+        {h.retorno && (
+          <p className={`mt-2 rounded-xl px-3 py-2 text-base ${h.retorno <= hojeSP() ? 'bg-amber-50 text-amber-900' : 'bg-pink-50/60 text-gray-700'}`}>
+            {h.retorno <= hojeSP()
+              ? `Boa hora de oferecer um novo serviço ou manutenção (desde ${diaCurto(h.retorno)}).`
+              : `Boa hora para oferecer de novo: a partir de ${diaCurto(h.retorno)}/${h.retorno.slice(0, 4)}.`}
+          </p>
+        )}
+        <Link
+          href={`/painel/agenda/novo?cliente=${c.id}`}
+          className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-pink-600 px-4 text-base font-semibold text-white active:bg-pink-700"
+        >
+          <CalendarPlus className="h-5 w-5" aria-hidden="true" />
+          Marcar serviço
+        </Link>
+      </div>
 
       <dl className="mt-6 divide-y divide-pink-50 rounded-2xl bg-white ring-1 ring-pink-100">
         {c.telefone && <Linha titulo="Telefone">{formatarTelefone(c.telefone)}</Linha>}
@@ -94,6 +130,40 @@ export default async function FichaCliente({ params }: { params: Promise<{ id: s
           </Linha>
         )}
       </dl>
+      {endereco && (
+        <div className="mt-2">
+          <Ir endereco={endereco} />
+        </div>
+      )}
+
+      <h2 className="mt-8 font-serif text-2xl font-bold text-gray-900">Histórico</h2>
+      {h.lista.length === 0 ? (
+        <p className="mt-2 text-base text-gray-600">Nenhum serviço marcado com ela ainda.</p>
+      ) : (
+        <ul className="mt-3 divide-y divide-pink-50 overflow-hidden rounded-2xl bg-white ring-1 ring-pink-100">
+          {h.lista.map((s) => {
+            const dia = partesSP(s.inicio).dia
+            return (
+              <li key={s.id}>
+                <Link href={`/painel/agenda/${s.id}`} className="flex min-h-14 items-center gap-3 px-5 py-3 active:bg-pink-50">
+                  <span className="w-24 shrink-0 text-base tabular-nums text-gray-600">
+                    {diaCurto(dia)}/{dia.slice(2, 4)}
+                  </span>
+                  <span className={`flex-1 text-lg ${s.status === 'cancelado' ? 'text-gray-400 line-through' : 'text-gray-900'}`}>
+                    {s.tipo ?? 'Serviço'}
+                  </span>
+                  <span
+                    className={`text-sm ${s.status === 'finalizado' ? 'text-green-700' : s.status === 'cancelado' ? 'text-gray-400' : 'text-pink-700'}`}
+                  >
+                    {NOMES_STATUS[s.status]}
+                  </span>
+                  <ChevronRight className="h-5 w-5 text-gray-300" aria-hidden="true" />
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      )}
     </section>
   )
 }
