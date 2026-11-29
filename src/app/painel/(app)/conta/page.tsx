@@ -2,6 +2,7 @@ import { desc, eq } from 'drizzle-orm'
 import { db, schema } from '../../../../db'
 import { exigirUsuario } from '../../../../lib/sessao'
 import { AparelhosDigital } from '../../digital'
+import Notificacoes from '../../Notificacoes'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,6 +25,11 @@ export default async function Conta() {
       <div className="mt-5 rounded-2xl bg-white px-5 py-4 ring-1 ring-pink-100">
         <p className="text-lg font-semibold text-gray-900">{usuario.nome}</p>
         <p className="text-base text-gray-500">{usuario.email}</p>
+      </div>
+
+      <h2 className="mt-8 font-serif text-2xl font-bold text-gray-900">Notificações</h2>
+      <div className="mt-3">
+        <Notificacoes mostrarEquipe={usuario.papel === 'equipe'} />
       </div>
 
       <h2 className="mt-8 font-serif text-2xl font-bold text-gray-900">Aparelhos com digital</h2>
