@@ -30,3 +30,6 @@ Thumbs.db
 # Local tooling
 .claude/
 *.tsbuildinfo
+
+# Cópias locais dos backups do banco (dados pessoais)
+/backups/

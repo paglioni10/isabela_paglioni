@@ -10,6 +10,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
   UploadPartCommand,
@@ -52,6 +53,16 @@ export async function conferir(chave: string) {
 }
 
 export const apagar = (chave: string) => r2().send(new DeleteObjectCommand({ Bucket: Bucket(), Key: chave }))
+
+/** Guarda um arquivo gerado pelo servidor (ex.: backup do banco) */
+export const guardar = (chave: string, corpo: Uint8Array, mime: string) =>
+  r2().send(new PutObjectCommand({ Bucket: Bucket(), Key: chave, Body: corpo, ContentType: mime }))
+
+/** Lista os arquivos de uma pasta (até 1000) */
+export async function listar(prefixo: string) {
+  const r = await r2().send(new ListObjectsV2Command({ Bucket: Bucket(), Prefix: prefixo, MaxKeys: 1000 }))
+  return (r.Contents ?? []).map((o) => ({ chave: o.Key!, bytes: o.Size ?? 0 }))
+}
 
 // ── Envio em partes (vídeos) ────────────────────────────────────────
 // O vídeo vai em pedaços de 8 MB. Se a internet cair, só o pedaço que falhou
