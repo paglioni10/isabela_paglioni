@@ -1,255 +1,234 @@
 // Publicador automático: chamado a cada 15 min pelo cron-job.org.
+// 0. Avisa no celular sobre posts para aprovar, lembretes e pedidos de ajuste.
 // 1. Confere posts que já foram enviados e estavam sendo processados (vídeos).
 // 2. Envia os posts aprovados cujo horário chegou.
 // Nada é publicado sem status "aprovado", que só a Isa marca no painel.
 
 import { NextResponse } from 'next/server'
-import { createClient } from 'next-sanity'
+import { and, asc, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm'
+import { db, schema } from '../../../../db'
 import {
   containerStatus,
   createCarouselItems,
   createContainer,
   finishCarousel,
-  instagramImageUrl,
   publishContainer,
-  type PostFormat,
   type PostMedia,
 } from '../../../../lib/instagram'
-import { notify, type PushPayload } from '../../../../lib/push'
+import { notificar, type Aviso } from '../../../../lib/notificar'
+import { linkDeLeitura } from '../../../../lib/r2'
+import { nomeDoFormato, quando } from '../../../../lib/posts'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
-const sanity = createClient({
-  projectId: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID,
-  dataset: process.env.NEXT_PUBLIC_SANITY_DATASET,
-  apiVersion: '2024-01-01',
-  useCdn: false,
-  token: process.env.SANITY_API_WRITE_TOKEN,
-  perspective: 'published',
-})
-
-type Doc = {
-  _id: string
-  format: PostFormat
-  scheduledAt?: string
-  caption?: string
-  containerId?: string
-  carouselItems?: string[]
-  tags?: string[]
-  collab?: boolean
-  sentAt?: string
-  media?: { _type: 'image' | 'file'; url?: string }[]
-  coverUrl?: string
-}
+const { posts, postMidias, midias } = schema
+type Post = typeof posts.$inferSelect
 
 // Vídeo que não termina de processar em 1 hora vira erro
-const PROCESSING_LIMIT_MS = 60 * 60 * 1000
+const LIMITE_PROCESSAMENTO_MS = 60 * 60 * 1000
 // Post parado em "Para aprovar" ganha um lembrete por dia
-const REMINDER_MS = 24 * 60 * 60 * 1000
+const LEMBRETE_MS = 24 * 60 * 60 * 1000
+// A Meta busca o arquivo pelo link; 2 horas cobre vídeos que demoram a processar
+const VALIDADE_LINK_S = 2 * 60 * 60
 
-const FORMAT_NAMES: Record<string, string> = { reel: 'Reel', carrossel: 'Carrossel', foto: 'Foto', story: 'Story' }
-const describe = (doc: Pick<Doc, 'format' | 'scheduledAt' | 'caption'>) => {
-  const when = doc.scheduledAt
-    ? new Date(doc.scheduledAt).toLocaleString('pt-BR', {
-        timeZone: 'America/Sao_Paulo',
-        weekday: 'short',
-        day: '2-digit',
-        month: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    : 'sem data'
-  const line = doc.caption?.split('\n')[0]?.slice(0, 80)
-  return `${FORMAT_NAMES[doc.format] ?? 'Post'} · ${when}${line ? `\n${line}` : ''}`
+const descrever = (p: Pick<Post, 'formato' | 'agendadoPara' | 'legenda'>) => {
+  const linha = p.legenda.split('\n')[0]?.slice(0, 80)
+  return `${nomeDoFormato(p.formato)} · ${p.agendadoPara ? quando(p.agendadoPara) : 'sem data'}${linha ? `\n${linha}` : ''}`
 }
 
+const atualizar = (id: string, valores: Partial<typeof posts.$inferInsert>) =>
+  db
+    .update(posts)
+    .set({ ...valores, versao: sql`${posts.versao} + 1` })
+    .where(eq(posts.id, id))
+
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET
-  if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
+  const segredo = process.env.CRON_SECRET
+  if (!segredo || request.headers.get('authorization') !== `Bearer ${segredo}`) {
     return NextResponse.json({ error: 'não autorizado' }, { status: 401 })
   }
 
   const report: { id: string; result: string }[] = []
-  const fail = async (id: string, err: unknown) => {
-    const message = err instanceof Error ? err.message : String(err)
-    await sanity.patch(id).set({ status: 'erro', error: message }).commit()
-    report.push({ id, result: `erro: ${message}` })
-    await notify(sanity, { title: 'Erro ao publicar', body: message.slice(0, 140), tag: `erro-${id}` }, 'equipe')
+  const falhar = async (p: Post, err: unknown) => {
+    const mensagem = err instanceof Error ? err.message : String(err)
+    await atualizar(p.id, { status: 'erro', erro: mensagem })
+    report.push({ id: p.id, result: `erro: ${mensagem}` })
+    await notificar(p.empresaId, { title: 'Erro ao publicar', body: mensagem.slice(0, 140), tag: `erro-${p.id}`, url: `/painel/instagram/${p.id}` }, 'equipe')
   }
-  const done = async (id: string, containerId: string) => {
+  const concluir = async (p: Post, containerId: string) => {
     const { mediaId, permalink } = await publishContainer(containerId)
-    await sanity
-      .patch(id)
-      .set({ status: 'publicado', publishedAt: new Date().toISOString(), mediaId, ...(permalink ? { permalink } : {}) })
-      .unset(['error'])
-      .commit()
-    report.push({ id, result: `publicado ${permalink ?? mediaId}` })
-    await notify(sanity, { title: 'Post publicado ✓', body: 'Já está no Instagram.', url: permalink, tag: `ok-${id}` }, 'equipe')
+    await atualizar(p.id, { status: 'publicado', publicadoEm: new Date(), instagramMediaId: mediaId, permalink: permalink ?? null, erro: null })
+    report.push({ id: p.id, result: `publicado ${permalink ?? mediaId}` })
+    await notificar(p.empresaId, { title: 'Post publicado ✓', body: 'Já está no Instagram.', url: permalink, tag: `ok-${p.id}` }, 'equipe')
   }
 
-  // 0. Avisa no celular sobre posts novos para aprovar e lembra dos parados há 1 dia.
-  // Tudo protegido: um erro aqui nunca pode impedir a publicação logo abaixo.
+  // 0. Avisos. Tudo protegido: um erro aqui nunca pode impedir a publicação logo abaixo.
   try {
-    const waiting = await sanity.fetch<(Doc & { notifiedAt?: string; remindedAt?: string })[]>(
-      `*[_type == "instagramPost" && status == "aguardando"] | order(scheduledAt asc){ _id, format, scheduledAt, caption, notifiedAt, remindedAt }`
-    )
-    const fresh = waiting.filter((d) => !d.notifiedAt)
-    const stale = waiting.filter((d) => {
-      const last = d.remindedAt ?? d.notifiedAt
-      return d.notifiedAt && last && Date.now() - Date.parse(last) > REMINDER_MS
-    })
-    const avisar = async (docs: typeof waiting, field: 'notifiedAt' | 'remindedAt', id: string, payload: PushPayload) => {
-      const { sent, error } = await notify(sanity, payload)
-      if (error) {
-        // Não marca como avisado: tenta de novo na próxima chamada
-        report.push({ id, result: `notificação não enviada: ${error}` })
-        return
-      }
-      const now = new Date().toISOString()
-      for (const d of docs) await sanity.patch(d._id).set({ [field]: now }).commit()
-      report.push({ id, result: `${docs.length} post(s), ${sent} aparelho(s) avisado(s)` })
-    }
-    if (fresh.length > 0) {
-      await avisar(
-        fresh,
-        'notifiedAt',
-        'notificacoes',
-        fresh.length === 1
-          ? { title: 'Novo post para aprovar', body: describe(fresh[0]), tag: 'aprovar' }
-          : { title: `${fresh.length} posts novos para aprovar`, body: fresh.map((d) => describe(d).split('\n')[0]).join('\n'), tag: 'aprovar' }
-      )
-    }
-    if (stale.length > 0) {
-      await avisar(stale, 'remindedAt', 'lembrete', {
-        title: 'Lembrete do Painel',
-        body: stale.length === 1 ? `1 post esperando sua aprovação\n${describe(stale[0])}` : `${stale.length} posts esperando sua aprovação`,
-        tag: 'aprovar',
+    const aguardando = await db.select().from(posts).where(eq(posts.status, 'aguardando')).orderBy(asc(posts.agendadoPara))
+    const porEmpresa = Map.groupBy(aguardando, (p) => p.empresaId)
+
+    for (const [empresaId, lista] of porEmpresa) {
+      const novos = lista.filter((p) => !p.notificadoEm)
+      const parados = lista.filter((p) => {
+        const ultimo = p.lembradoEm ?? p.notificadoEm
+        return p.notificadoEm && ultimo && Date.now() - ultimo.getTime() > LEMBRETE_MS
       })
+      const avisar = async (lote: Post[], campo: 'notificadoEm' | 'lembradoEm', rotulo: string, aviso: Aviso) => {
+        const r = await notificar(empresaId, aviso)
+        if (r.adiado) return report.push({ id: rotulo, result: 'adiado: horário de silêncio' })
+        // Falhou: não marca como avisado, tenta de novo na próxima chamada
+        if (r.erro) return report.push({ id: rotulo, result: `notificação não enviada: ${r.erro}` })
+        await db
+          .update(posts)
+          .set({ [campo]: new Date() })
+          .where(inArray(posts.id, lote.map((p) => p.id)))
+        report.push({ id: rotulo, result: `${lote.length} post(s), ${r.enviados} aparelho(s) avisado(s)` })
+      }
+      if (novos.length > 0)
+        await avisar(
+          novos,
+          'notificadoEm',
+          'notificacoes',
+          novos.length === 1
+            ? { title: 'Novo post para aprovar', body: descrever(novos[0]), tag: 'aprovar' }
+            : { title: `${novos.length} posts novos para aprovar`, body: novos.map((p) => descrever(p).split('\n')[0]).join('\n'), tag: 'aprovar' }
+        )
+      if (parados.length > 0)
+        await avisar(parados, 'lembradoEm', 'lembrete', {
+          title: 'Lembrete do Painel',
+          body: parados.length === 1 ? `1 post esperando sua aprovação\n${descrever(parados[0])}` : `${parados.length} posts esperando sua aprovação`,
+          tag: 'aprovar',
+        })
     }
 
-    // Pedidos de ajuste da Isa: avisa os administradores, uma vez por pedido
-    const ajustes = await sanity.fetch<(Doc & { feedback?: string })[]>(
-      `*[_type == "instagramPost" && status == "ajuste" && !defined(ajusteNotifiedAt)]{ _id, format, scheduledAt, caption, feedback }`
-    )
-    for (const d of ajustes) {
-      const quando = describe(d).split('\n')[0]
-      const { sent, error } = await notify(
-        sanity,
+    // Pedidos de ajuste da Isa: avisa a equipe, uma vez por pedido
+    const ajustes = await db
+      .select()
+      .from(posts)
+      .where(and(eq(posts.status, 'ajuste'), isNull(posts.ajusteNotificadoEm)))
+    for (const p of ajustes) {
+      const r = await notificar(
+        p.empresaId,
         {
           title: 'Ajuste pedido',
-          body: `${quando}\n"${(d.feedback ?? 'sem mensagem').slice(0, 140)}"`,
-          url: `/admin/intent/edit/id=${d._id};type=instagramPost/`,
-          tag: `ajuste-${d._id}`,
+          body: `${descrever(p).split('\n')[0]}\n"${(p.feedback ?? 'sem mensagem').slice(0, 140)}"`,
+          url: `/painel/instagram/${p.id}`,
+          tag: `ajuste-${p.id}`,
         },
         'equipe'
       )
-      if (error) {
-        report.push({ id: d._id, result: `aviso de ajuste não enviado: ${error}` })
+      if (r.erro) {
+        report.push({ id: p.id, result: `aviso de ajuste não enviado: ${r.erro}` })
         continue
       }
-      await sanity.patch(d._id).set({ ajusteNotifiedAt: new Date().toISOString() }).commit()
-      report.push({ id: d._id, result: `ajuste pedido, ${sent} aparelho(s) avisado(s)` })
+      await db.update(posts).set({ ajusteNotificadoEm: new Date() }).where(eq(posts.id, p.id))
+      report.push({ id: p.id, result: `ajuste pedido, ${r.enviados} aparelho(s) avisado(s)` })
     }
   } catch (err) {
     report.push({ id: 'notificacoes', result: `erro: ${err instanceof Error ? err.message : String(err)}` })
   }
 
   // 1. Posts em processamento (vídeos e carrosséis, que a Meta processa aos poucos)
-  const processing = await sanity.fetch<Doc[]>(
-    `*[_type == "instagramPost" && status == "publicando"]{ _id, format, caption, containerId, carouselItems, tags, collab, sentAt }`
-  )
+  const processando = await db.select().from(posts).where(eq(posts.status, 'publicando'))
   // Confere uma vez e volta na próxima chamada: nunca fica esperando
-  const checkContainer = async (id: string, containerId: string) => {
+  const conferir = async (p: Post, containerId: string) => {
     const { status_code, status } = await containerStatus(containerId)
-    if (status_code === 'FINISHED') return done(id, containerId)
-    if (status_code === 'ERROR' || status_code === 'EXPIRED') return fail(id, new Error(`Mídia recusada pelo Instagram: ${status ?? status_code}`))
-    report.push({ id, result: 'processando o vídeo' })
+    if (status_code === 'FINISHED') return concluir(p, containerId)
+    if (status_code === 'ERROR' || status_code === 'EXPIRED') return falhar(p, new Error(`Mídia recusada pelo Instagram: ${status ?? status_code}`))
+    report.push({ id: p.id, result: 'processando o vídeo' })
   }
-  for (const doc of processing) {
-    const expired = doc.sentAt && Date.now() - Date.parse(doc.sentAt) > PROCESSING_LIMIT_MS
+  const pessoas = (p: Post) => ({ tags: p.marcacoes, collab: p.collab })
+
+  for (const p of processando) {
+    const expirou = p.enviadoEm && Date.now() - p.enviadoEm.getTime() > LIMITE_PROCESSAMENTO_MS
     try {
-      if (doc.containerId) {
-        if (expired) await fail(doc._id, new Error('O Instagram não terminou de processar o vídeo em 1 hora'))
-        else await checkContainer(doc._id, doc.containerId)
-      } else if (doc.carouselItems?.length) {
-        const result = await finishCarousel(doc.carouselItems, doc.caption ?? '', { tags: doc.tags, collab: doc.collab })
-        if (result === 'processando') {
-          if (expired) await fail(doc._id, new Error('O Instagram não terminou de processar os vídeos do carrossel em 1 hora'))
-          else report.push({ id: doc._id, result: 'processando os vídeos do carrossel' })
+      if (p.containerId) {
+        if (expirou) await falhar(p, new Error('O Instagram não terminou de processar o vídeo em 1 hora'))
+        else await conferir(p, p.containerId)
+      } else if (p.itensCarrossel?.length) {
+        const r = await finishCarousel(p.itensCarrossel, p.legenda, pessoas(p))
+        if (r === 'processando') {
+          if (expirou) await falhar(p, new Error('O Instagram não terminou de processar os vídeos do carrossel em 1 hora'))
+          else report.push({ id: p.id, result: 'processando os vídeos do carrossel' })
         } else {
-          await sanity.patch(doc._id).set({ containerId: result.containerId }).commit()
-          await checkContainer(doc._id, result.containerId)
+          await db.update(posts).set({ containerId: r.containerId }).where(eq(posts.id, p.id))
+          await conferir(p, r.containerId)
         }
-      } else if (expired) {
+      } else if (expirou) {
         // O envio caiu no meio (nem item nem contêiner gravados)
-        await fail(doc._id, new Error('O envio ao Instagram não foi concluído. Mude para "Aprovado" para tentar de novo.'))
+        await falhar(p, new Error('O envio ao Instagram não foi concluído. Use "Publicar de novo".'))
       }
     } catch (err) {
-      await fail(doc._id, err)
+      await falhar(p, err)
     }
   }
 
-  // 2. Aprovados com horário vencido (ou sem horário: sai assim que aprovado)
-  const due = await sanity.fetch<Doc[]>(
-    `*[_type == "instagramPost" && status == "aprovado" && (!defined(scheduledAt) || dateTime(scheduledAt) <= dateTime(now()))]
-      | order(scheduledAt asc)[0...3]{
-        _id, format, caption, tags, collab,
-        media[]{ _type, "url": asset->url },
-        "coverUrl": cover.asset->url
-      }`
-  )
-  for (const doc of due) {
-    // Marca antes de enviar para nunca publicar duas vezes: se outra chamada pegou o post antes, pula
-    try {
-      const current = await sanity.getDocument(doc._id)
-      if (!current || current.status !== 'aprovado') continue
-      await sanity
-        .patch(doc._id)
-        .ifRevisionId(current._rev)
-        .set({ status: 'publicando', sentAt: new Date().toISOString() })
-        .unset(['error', 'containerId', 'carouselItems'])
-        .commit()
-    } catch {
-      report.push({ id: doc._id, result: 'já estava sendo enviado por outra chamada' })
+  // 2. Aprovados com horário vencido (ou sem horário: sai assim que aprovado), no máximo 3 por chamada
+  const prontos = await db
+    .select()
+    .from(posts)
+    .where(and(eq(posts.status, 'aprovado'), or(isNull(posts.agendadoPara), lte(posts.agendadoPara, sql`now()`))))
+    .orderBy(asc(posts.agendadoPara))
+    .limit(3)
+
+  for (const candidato of prontos) {
+    // Trava antes de enviar: só passa quem ainda está "aprovado" na mesma versão.
+    // Se outra chamada pegou o post antes, a atualização não acha nada e ele é pulado.
+    const [p] = await db
+      .update(posts)
+      .set({ status: 'publicando', enviadoEm: new Date(), erro: null, containerId: null, itensCarrossel: null, versao: sql`${posts.versao} + 1` })
+      .where(and(eq(posts.id, candidato.id), eq(posts.status, 'aprovado'), eq(posts.versao, candidato.versao)))
+      .returning()
+    if (!p) {
+      report.push({ id: candidato.id, result: 'já estava sendo enviado por outra chamada' })
       continue
     }
+
     try {
-      const media: PostMedia[] = (doc.media ?? [])
-        .filter((m) => m.url)
-        .map((m) => (m._type === 'image' ? { type: 'image', url: instagramImageUrl(m.url!) } : { type: 'video', url: m.url! }))
-      if (doc.format === 'carrossel' && media.length > 1) {
+      const arquivos = await db
+        .select({ tipo: midias.tipo, chave: midias.chave, mime: midias.mime })
+        .from(postMidias)
+        .innerJoin(midias, eq(midias.id, postMidias.midiaId))
+        .where(eq(postMidias.postId, p.id))
+        .orderBy(asc(postMidias.ordem))
+      const errada = arquivos.find((a) => a.tipo === 'foto' && a.mime !== 'image/jpeg')
+      if (errada) throw new Error('O Instagram só aceita fotos em JPG. Envie a foto de novo pelo painel (ele converte sozinho).')
+      const media: PostMedia[] = await Promise.all(
+        arquivos.map(async (a) => ({ type: a.tipo === 'foto' ? 'image' : 'video', url: await linkDeLeitura(a.chave, VALIDADE_LINK_S) }) as PostMedia)
+      )
+
+      if (p.formato === 'carrossel' && media.length > 1) {
         // Etapa 1 agora; o contêiner do carrossel é criado quando todos os itens estiverem prontos
-        const people = { tags: doc.tags, collab: doc.collab }
-        const carouselItems = await createCarouselItems(media, people)
-        await sanity.patch(doc._id).set({ carouselItems }).commit()
+        const itens = await createCarouselItems(media, pessoas(p))
+        await db.update(posts).set({ itensCarrossel: itens }).where(eq(posts.id, p.id))
         // Fotos ficam prontas em segundos: até 3 conferências curtas (cerca de 9 s no total).
         // Vídeos que demoram mais ficam para as próximas chamadas do cron.
-        let result = await finishCarousel(carouselItems, doc.caption ?? '', people)
-        for (let i = 0; i < 3 && result === 'processando'; i++) {
+        let r = await finishCarousel(itens, p.legenda, pessoas(p))
+        for (let i = 0; i < 3 && r === 'processando'; i++) {
           await new Promise((ok) => setTimeout(ok, 3000))
-          result = await finishCarousel(carouselItems, doc.caption ?? '', people)
+          r = await finishCarousel(itens, p.legenda, pessoas(p))
         }
-        if (result === 'processando') report.push({ id: doc._id, result: 'enviado, processando os vídeos do carrossel' })
+        if (r === 'processando') report.push({ id: p.id, result: 'enviado, processando os vídeos do carrossel' })
         else {
-          await sanity.patch(doc._id).set({ containerId: result.containerId }).commit()
-          await checkContainer(doc._id, result.containerId)
+          await db.update(posts).set({ containerId: r.containerId }).where(eq(posts.id, p.id))
+          await conferir(p, r.containerId)
         }
         continue
       }
-      const containerId = await createContainer(
-        doc.format,
-        media,
-        doc.caption ?? '',
-        doc.coverUrl ? instagramImageUrl(doc.coverUrl) : undefined,
-        { tags: doc.tags, collab: doc.collab }
-      )
-      await sanity.patch(doc._id).set({ containerId }).commit()
-      await checkContainer(doc._id, containerId)
+
+      let capa: string | undefined
+      if (p.formato === 'reel' && p.capaMidiaId) {
+        const [c] = await db.select({ chave: midias.chave }).from(midias).where(eq(midias.id, p.capaMidiaId))
+        if (c) capa = await linkDeLeitura(c.chave, VALIDADE_LINK_S)
+      }
+      const containerId = await createContainer(p.formato, media, p.legenda, capa, pessoas(p))
+      await db.update(posts).set({ containerId }).where(eq(posts.id, p.id))
+      await conferir(p, containerId)
     } catch (err) {
-      await fail(doc._id, err)
+      await falhar(p, err)
     }
   }
 
-  return NextResponse.json({ checked: processing.length + due.length, report })
+  return NextResponse.json({ checked: processando.length + prontos.length, report })
 }
