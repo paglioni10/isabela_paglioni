@@ -1,12 +1,80 @@
-// Service worker do app "Painel da Isa": recebe as notificações.
-// Serve aos dois painéis enquanto convivem: o antigo (/admin) e o novo (/painel).
-// Não intercepta requisições, então não interfere nas telas.
+// Service worker do app "Painel da Isa".
+// - Notificações (Web Push), nos dois painéis enquanto convivem: o antigo (/admin) e o novo (/painel).
+// - Só no painel novo: abre sem internet, mostrando a última versão das telas.
+//   O painel antigo (/admin) não tem nenhuma requisição interceptada.
 
-self.addEventListener('install', () => self.skipWaiting())
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
+const NO_PAINEL_NOVO = self.registration.scope.includes('/painel')
+const VERSAO = 'v1'
+const CACHE_ARQUIVOS = `painel-arquivos-${VERSAO}` // JS, CSS, fontes e ícones (mudam de nome a cada deploy)
+const CACHE_TELAS = 'painel-telas' // última versão de cada tela visitada
+const SEM_INTERNET = '/painel/sem-internet'
+// Telas com dados pessoais das clientes ou dinheiro: nunca ficam guardadas no celular
+const NAO_GUARDAR = ['/painel/clientes', '/painel/financeiro', '/painel/conta', '/painel/entrar']
+
+self.addEventListener('install', (event) => {
+  self.skipWaiting()
+  if (NO_PAINEL_NOVO) event.waitUntil(caches.open(CACHE_TELAS).then((c) => c.add(SEM_INTERNET)).catch(() => {}))
+})
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      // Apaga arquivos de versões antigas do service worker
+      const nomes = await caches.keys()
+      await Promise.all(nomes.filter((n) => n.startsWith('painel-arquivos-') && n !== CACHE_ARQUIVOS).map((n) => caches.delete(n)))
+      await self.clients.claim()
+    })()
+  )
+})
+
+// ── Sem internet ────────────────────────────────────────────────────
+
+const ehArquivo = (url) =>
+  url.pathname.startsWith('/_next/static/') || /^\/painel\/[\w-]+\.(png|webmanifest)$/.test(url.pathname) || url.pathname === '/favicon.ico'
+
+async function arquivo(request) {
+  const cache = await caches.open(CACHE_ARQUIVOS)
+  const guardado = await cache.match(request)
+  if (guardado) return guardado
+  const resposta = await fetch(request)
+  if (resposta.ok) cache.put(request, resposta.clone())
+  return resposta
+}
+
+async function tela(request, url) {
+  const cache = await caches.open(CACHE_TELAS)
+  try {
+    // Internet primeiro; se demorar mais de 6 s (sinal fraco), usa a versão guardada
+    const resposta = await Promise.race([
+      fetch(request),
+      new Promise((_, falha) => setTimeout(() => falha(new Error('lento')), 6000)),
+    ])
+    const guardar = resposta.ok && !resposta.redirected && !NAO_GUARDAR.some((p) => url.pathname.startsWith(p))
+    if (guardar) cache.put(url.pathname, resposta.clone())
+    return resposta
+  } catch {
+    return (await cache.match(url.pathname)) || (await cache.match(SEM_INTERNET)) || Response.error()
+  }
+}
+
+self.addEventListener('fetch', (event) => {
+  if (!NO_PAINEL_NOVO || event.request.method !== 'GET') return
+  const url = new URL(event.request.url)
+  if (url.origin !== self.location.origin) return // fotos do R2 e afins: direto
+  if (ehArquivo(url)) return event.respondWith(arquivo(event.request))
+  if (event.request.mode === 'navigate' && url.pathname.startsWith('/painel')) return event.respondWith(tela(event.request, url))
+  // Dados (/api) e trocas de tela internas do app: sempre direto da internet
+})
+
+// O app pede para apagar as telas guardadas (ao sair da conta)
+self.addEventListener('message', (event) => {
+  if (event.data === 'apagar-telas') event.waitUntil(caches.delete(CACHE_TELAS))
+})
+
+// ── Notificações ────────────────────────────────────────────────────
 
 // Para onde a notificação leva por padrão, conforme o painel que registrou este aparelho
-const PADRAO = self.registration.scope.includes('/painel') ? '/painel/instagram' : '/admin/aprovar'
+const PADRAO = NO_PAINEL_NOVO ? '/painel/instagram' : '/admin/aprovar'
 
 self.addEventListener('push', (event) => {
   let data = {}

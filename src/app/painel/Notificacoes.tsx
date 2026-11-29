@@ -5,7 +5,7 @@ import { Bell, BellOff } from 'lucide-react'
 
 const CHAVE_PUBLICA = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
 const SW = '/painel-sw.js'
-const ESCOPO = '/painel/'
+const ESCOPO = '/painel' // sem barra no fim: inclui a própria /painel (tela Hoje)
 
 type Estado = 'conferindo' | 'sem-suporte' | 'iphone-navegador' | 'bloqueado' | 'desligado' | 'ligado'
 

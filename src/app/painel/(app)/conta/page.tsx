@@ -3,6 +3,7 @@ import { db, schema } from '../../../../db'
 import { exigirUsuario } from '../../../../lib/sessao'
 import { AparelhosDigital } from '../../digital'
 import Notificacoes from '../../Notificacoes'
+import Sair from './Sair'
 
 export const dynamic = 'force-dynamic'
 
@@ -42,11 +43,7 @@ export default async function Conta() {
         }))}
       />
 
-      <form action="/api/auth/sair" method="post" className="mt-10">
-        <button className="min-h-14 w-full rounded-2xl bg-white px-6 text-lg font-semibold text-gray-700 ring-1 ring-gray-200 active:bg-gray-50">
-          Sair deste aparelho
-        </button>
-      </form>
+      <Sair />
     </section>
   )
 }
