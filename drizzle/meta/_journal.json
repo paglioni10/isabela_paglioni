@@ -15,6 +15,13 @@
       "when": 1795925352281,
       "tag": "0001_fase1-clientes-agenda",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795997251832,
+      "tag": "0002_fase2-financeiro",
+      "breakpoints": true
     }
   ]
 }

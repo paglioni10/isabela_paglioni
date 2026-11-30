@@ -211,6 +211,9 @@ export const servicos = pgTable(
     observacoes: text(),
     finalizadoEm: timestamp({ withTimezone: true }),
     canceladoEm: timestamp({ withTimezone: true }),
+    /** Quando a cliente pagou (vazio = a receber) */
+    recebidoEm: timestamp({ withTimezone: true }),
+    formaPagamento: text({ enum: ['pix', 'dinheiro', 'cartao', 'transferencia', 'outro'] }),
     criadoEm: criadoEm(),
     atualizadoEm: timestamp({ withTimezone: true })
       .notNull()
@@ -298,4 +301,37 @@ export const metricasDia = pgTable(
     cliquesPorLocal: jsonb().$type<Record<string, number>>().notNull().default({}),
   },
   (t) => [primaryKey({ columns: [t.empresaId, t.dia] })]
+)
+
+// ── Financeiro ──────────────────────────────────────────────────────
+
+/** Categorias de gasto (deslocamento, assistente, etiquetas...). Editáveis, como os tipos de serviço. */
+export const categoriasGasto = pgTable('categorias_gasto', {
+  id: id(),
+  empresaId: empresaId(),
+  nome: text().notNull(),
+  ordem: integer().notNull().default(0),
+  ativo: boolean().notNull().default(true),
+  criadoEm: criadoEm(),
+})
+
+/** Gastos: ligados a um serviço (assistente da mudança da Carla) ou soltos (compra de etiquetas) */
+export const gastos = pgTable(
+  'gastos',
+  {
+    id: id(),
+    empresaId: empresaId(),
+    servicoId: uuid().references(() => servicos.id, { onDelete: 'set null' }),
+    categoriaId: uuid().references(() => categoriasGasto.id, { onDelete: 'set null' }),
+    /** Em centavos */
+    valorCentavos: integer().notNull(),
+    /** Dia do gasto (AAAA-MM-DD, horário de Brasília) */
+    dia: date().notNull(),
+    descricao: text(),
+    /** Foto do comprovante (opcional) */
+    comprovanteMidiaId: uuid().references(() => midias.id, { onDelete: 'set null' }),
+    criadoPor: uuid().references(() => usuarios.id, { onDelete: 'set null' }),
+    criadoEm: criadoEm(),
+  },
+  (t) => [index('gastos_mes').on(t.empresaId, t.dia), index('gastos_servico').on(t.servicoId)]
 )

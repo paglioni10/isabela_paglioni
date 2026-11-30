@@ -24,6 +24,8 @@ const TABELAS = [
   schema.tiposServico,
   schema.servicos,
   schema.midias,
+  schema.categoriasGasto,
+  schema.gastos,
   schema.posts,
   schema.postMidias,
   schema.metricasDia,
