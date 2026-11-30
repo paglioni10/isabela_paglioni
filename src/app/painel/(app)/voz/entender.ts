@@ -21,6 +21,9 @@ export type Proposta = {
   /** Para remarcar, cancelar e finalizar: serviços dessa cliente que podem ser o certo */
   servicos: ServicoAchado[]
   tipoId: string | null
+  /** Gasto: categoria achada pelo nome, e a lista para trocar */
+  categoriaId: string | null
+  categorias: { id: string; nome: string }[]
   /** Serviços no mesmo horário (para avisar) */
   conflitos: ServicoAchado[]
   /** Consulta: serviços do período */
@@ -94,12 +97,24 @@ export async function entender(frase: string): Promise<{ ok: true; propostas: Pr
     .from(schema.tiposServico)
     .where(and(eq(schema.tiposServico.empresaId, usuario.empresaId), eq(schema.tiposServico.ativo, true)))
     .orderBy(asc(schema.tiposServico.ordem))
+  const categorias = await db
+    .select({ id: schema.categoriasGasto.id, nome: schema.categoriasGasto.nome })
+    .from(schema.categoriasGasto)
+    .where(and(eq(schema.categoriasGasto.empresaId, usuario.empresaId), eq(schema.categoriasGasto.ativo, true)))
+    .orderBy(asc(schema.categoriasGasto.ordem))
 
   let acoes: AcaoVoz[]
   try {
     // GEMINI_MODEL (opcional) troca o modelo sem mexer no código; o padrão fica de reserva
     const modelo = process.env.GEMINI_MODEL?.trim()
-    acoes = await entenderFrase(texto, hojeSP(), tipos.map((t) => t.nome), chave, modelo ? [modelo, ...MODELOS_PADRAO] : undefined)
+    acoes = await entenderFrase(
+      texto,
+      hojeSP(),
+      tipos.map((t) => t.nome),
+      chave,
+      modelo ? [modelo, ...MODELOS_PADRAO] : undefined,
+      categorias.map((c) => c.nome)
+    )
   } catch (err) {
     return { ok: false, erro: err instanceof Error ? err.message : 'O assistente não respondeu.' }
   }
@@ -116,10 +131,31 @@ export async function entender(frase: string): Promise<{ ok: true; propostas: Pr
     if (a.hora_fim && !HORA.test(a.hora_fim)) delete a.hora_fim
 
     const tipo = a.tipo_servico ? tipos.find((t) => normalizar(t.nome) === normalizar(a.tipo_servico!)) : undefined
-    const proposta: Proposta = { acao: a, clientes: [], servicos: [], tipoId: tipo?.id ?? null, conflitos: [], agenda: [] }
+    const categoria = a.categoria_gasto ? categorias.find((c) => normalizar(c.nome) === normalizar(a.categoria_gasto!)) : undefined
+    const proposta: Proposta = {
+      acao: a,
+      clientes: [],
+      servicos: [],
+      tipoId: tipo?.id ?? null,
+      categoriaId: categoria?.id ?? categorias.find((c) => c.nome === 'Outros')?.id ?? null,
+      categorias,
+      conflitos: [],
+      agenda: [],
+    }
 
-    if (['marcar_servico', 'remarcar_servico', 'cancelar_servico', 'finalizar_servico', 'atualizar_cliente'].includes(a.acao)) {
+    if (['marcar_servico', 'remarcar_servico', 'cancelar_servico', 'finalizar_servico', 'atualizar_cliente', 'lancar_gasto'].includes(a.acao)) {
       proposta.clientes = await acharClientes(usuario.empresaId, a.cliente)
+    }
+
+    // Gasto de um serviço: serviços da cliente dos últimos 30 dias até depois de amanhã (o mais recente primeiro)
+    if (a.acao === 'lancar_gasto' && proposta.clientes.length) {
+      proposta.servicos = (
+        await servicosDe(usuario.empresaId, {
+          clienteIds: proposta.clientes.map((c) => c.id),
+          de: dataSP(somarDias(hoje, -30)),
+          ate: dataSP(somarDias(hoje, 3)),
+        })
+      ).reverse()
     }
 
     // Serviço certo: da cliente, no dia dito ou o próximo/mais recente

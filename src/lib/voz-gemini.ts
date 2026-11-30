@@ -37,6 +37,8 @@ export type AcaoVoz = {
   bairro?: string
   /** Gasto (fase 2) */
   descricao_gasto?: string
+  /** Nome da categoria de gasto (da lista enviada) */
+  categoria_gasto?: string
 }
 
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado']
@@ -53,12 +55,13 @@ function calendario(hoje: string, dias = 21) {
   return linhas.join('\n')
 }
 
-export function instrucoes(hoje: string, tipos: string[]) {
+export function instrucoes(hoje: string, tipos: string[], categorias: string[] = []) {
   return `Você é o assistente do painel da Isa, personal organizer em Palhoça (SC). Ela fala uma frase curta no celular e você transforma em ações.
 Ano atual: ${hoje.slice(0, 4)}. Calendário (use SEMPRE estas datas, não calcule):
 ${calendario(hoje)}
 
 Tipos de serviço cadastrados: ${tipos.join('; ')}.
+Categorias de gasto: ${categorias.join('; ') || 'Outros'}.
 
 Regras:
 - Responda só com o JSON pedido. Uma frase pode ter várias ações (ex.: "marca a Carla dia 12 e cancela a Ana de sexta" = 2 ações, cada uma com a própria data).
@@ -76,10 +79,10 @@ Regras:
 - cancelar_servico / finalizar_servico: "cancela a Ana de sexta", "terminei a mudança da Carla" (data = dia do serviço, se ela disser).
 - consultar_agenda: perguntas sobre a agenda ("o que eu tenho amanhã?", "como está minha semana?"); data = primeiro dia, data_fim = último dia do período.
 - atualizar_cliente: dados de uma cliente ("a Carla faz aniversário dia 3 de maio e é mãe", "o telefone da Ana é 48 99999-0000"). Aniversário vai em aniversario_dia e aniversario_mes (NUNCA em data).
-- lancar_gasto: gastos ("gastei 40 de estacionamento"); preencha valor e descricao_gasto.
+- lancar_gasto: gastos ("gastei 40 de estacionamento"); preencha valor, descricao_gasto, categoria_gasto (a mais parecida da lista: estacionamento, gasolina, uber, pedágio = Deslocamento; diária ou pagamento de ajudante = Assistente; etiqueta = Etiquetas; propé = Propés; caixa, cesto, organizador = Materiais; senão Outros), data (se ela disser o dia) e cliente (se disser de qual serviço).
 - nao_entendi: quando a frase não for nenhuma dessas coisas.
 
-Formato da resposta: {"acoes": [ {"acao": "...", ...campos} ]}. Campos possíveis: cliente, tipo_servico, data, hora, data_fim, hora_fim, data_atual, endereco, valor (número em reais), assistentes, observacoes, aniversario_dia, aniversario_mes, aniversario_ano, eh_mae (true/false), telefone, bairro, descricao_gasto.
+Formato da resposta: {"acoes": [ {"acao": "...", ...campos} ]}. Campos possíveis: cliente, tipo_servico, data, hora, data_fim, hora_fim, data_atual, endereco, valor (número em reais), assistentes, observacoes, aniversario_dia, aniversario_mes, aniversario_ano, eh_mae (true/false), telefone, bairro, descricao_gasto, categoria_gasto.
 Hora NUNCA vai em valor: "às 9" é hora "09:00".
 
 Exemplos (supondo que o calendário diga 2026-12-03 = quinta-feira e 2026-12-07 = segunda-feira da semana seguinte):
@@ -127,6 +130,7 @@ export const ESQUEMA = {
           telefone: { type: 'STRING' },
           bairro: { type: 'STRING' },
           descricao_gasto: { type: 'STRING' },
+          categoria_gasto: { type: 'STRING' },
         },
         required: ['acao'],
       },
@@ -139,11 +143,18 @@ export const ESQUEMA = {
 export const MODELOS_PADRAO = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest']
 
 /** Tenta os modelos em ordem. Lança erro com mensagem amigável se todos falharem. */
-export async function entenderFrase(frase: string, hoje: string, tipos: string[], chave: string, modelos = MODELOS_PADRAO) {
+export async function entenderFrase(
+  frase: string,
+  hoje: string,
+  tipos: string[],
+  chave: string,
+  modelos = MODELOS_PADRAO,
+  categorias: string[] = []
+) {
   let ultimoErro: Error = new Error('O assistente não respondeu.')
   for (const modelo of modelos) {
     try {
-      return await chamar(modelo, frase, hoje, tipos, chave)
+      return await chamar(modelo, frase, hoje, tipos, chave, categorias)
     } catch (err) {
       ultimoErro = err as Error
       if ((err as Error).message.startsWith('Muitos pedidos')) break
@@ -152,13 +163,13 @@ export async function entenderFrase(frase: string, hoje: string, tipos: string[]
   throw ultimoErro
 }
 
-async function chamar(modelo: string, frase: string, hoje: string, tipos: string[], chave: string) {
+async function chamar(modelo: string, frase: string, hoje: string, tipos: string[], chave: string, categorias: string[]) {
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
     method: 'POST',
     signal: AbortSignal.timeout(15000),
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave },
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: instrucoes(hoje, tipos) }] },
+      systemInstruction: { parts: [{ text: instrucoes(hoje, tipos, categorias) }] },
       contents: [{ role: 'user', parts: [{ text: frase }] }],
       // Sem esquema rígido: nos testes, os modelos "lite" preenchiam melhor só com as instruções e exemplos
       generationConfig: {

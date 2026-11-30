@@ -11,6 +11,10 @@ import { AlertTriangle, CalendarDays, Check, Loader2, Mic, MicOff, Pencil, X } f
 import { atualizarClienteVoz, entender, remarcar, type Proposta } from './entender'
 import { cancelarServico, salvarServico } from '../agenda/acoes'
 import { finalizarServico } from '../agenda/finalizar'
+import { lancarGasto } from '../gastos/acoes'
+
+/** Hoje em Brasília, "AAAA-MM-DD" (UTC-3 fixo) */
+const hojeLocal = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10)
 import { usarDigital } from '../../digital'
 
 type Reconhecedor = {
@@ -168,7 +172,11 @@ function Cartao({ proposta: p, aoFechar }: { proposta: Proposta; aoFechar: () =>
   const router = useRouter()
   const a = p.acao
   const [clienteId, setClienteId] = useState(p.clientes.length === 1 ? p.clientes[0].id : '')
-  const [servicoId, setServicoId] = useState(p.servicos.length === 1 ? p.servicos[0].id : '')
+  // Gasto: já sugere o serviço mais recente da cliente; nos outros, só quando há um só
+  const [servicoId, setServicoId] = useState(
+    a.acao === 'lancar_gasto' ? (p.servicos[0]?.id ?? '') : p.servicos.length === 1 ? p.servicos[0].id : ''
+  )
+  const [categoriaId, setCategoriaId] = useState(p.categoriaId ?? '')
   const [feito, setFeito] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [ocupado, comecar] = useTransition()
@@ -409,14 +417,65 @@ function Cartao({ proposta: p, aoFechar }: { proposta: Proposta; aoFechar: () =>
   }
 
   if (a.acao === 'lancar_gasto') {
+    const dia = a.data ?? hojeLocal()
+    const selecao = 'mt-1 w-full rounded-xl border border-pink-200 bg-white px-3 py-2 text-base'
     return (
       <div className={cartao}>
-        <p className="text-sm font-semibold uppercase tracking-wide text-pink-700">Gasto</p>
-        <p className="mt-1 text-lg text-gray-900">
-          {reaisDe(a.valor) ?? 'Valor?'} · {a.descricao_gasto ?? 'sem descrição'}
-          {a.cliente ? ` (${a.cliente})` : ''}
-        </p>
-        <p className="mt-1 text-base text-gray-600">Lançar gastos chega com o financeiro. Por enquanto, anote em outro lugar.</p>
+        <p className="text-sm font-semibold uppercase tracking-wide text-pink-700">Lançar gasto</p>
+        <p className="mt-1 text-2xl font-semibold tabular-nums text-gray-900">{reaisDe(a.valor) ?? 'Valor?'}</p>
+        {a.descricao_gasto && <p className="text-lg text-gray-700">{a.descricao_gasto}</p>}
+        <p className="text-base text-gray-600">{dataBonita(dia)}</p>
+        <label className="mt-3 block text-base text-gray-700">
+          Categoria
+          <select value={categoriaId} onChange={(e) => setCategoriaId(e.target.value)} className={selecao}>
+            {p.categorias.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nome}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="mt-2 block text-base text-gray-700">
+          Serviço
+          <select value={servicoId} onChange={(e) => setServicoId(e.target.value)} className={selecao}>
+            <option value="">Nenhum (gasto geral)</option>
+            {p.servicos.map((s) => (
+              <option key={s.id} value={s.id}>
+                {horaDe(s.inicio)} · {s.cliente}
+                {s.tipo ? ` · ${s.tipo}` : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        {a.cliente && p.servicos.length === 0 && (
+          <p className="mt-1 text-sm text-gray-500">Não achei serviço recente de &ldquo;{a.cliente}&rdquo;; dá para lançar como gasto geral.</p>
+        )}
+        {erroLinha}
+        <div className="mt-3 flex gap-2">
+          <Link href={`/painel/gastos/novo${servicoId ? `?servico=${servicoId}` : ''}`} onClick={aoFechar} className={botaoCorrigir}>
+            <Pencil className="h-4 w-4" aria-hidden="true" />
+            Corrigir
+          </Link>
+          <button
+            disabled={!a.valor || ocupado}
+            onClick={() =>
+              executar(
+                () =>
+                  lancarGasto({
+                    valor: String(a.valor).replace('.', ','),
+                    categoriaId,
+                    servicoId,
+                    dia,
+                    descricao: a.descricao_gasto ?? '',
+                  }),
+                `Gasto de ${reaisDe(a.valor)} lançado`
+              )
+            }
+            className={botaoSalvar}
+          >
+            Salvar
+          </button>
+        </div>
       </div>
     )
   }
