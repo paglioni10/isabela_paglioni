@@ -8,7 +8,7 @@ import { marcarRecebido } from '../recebimento'
 import { apagarGasto } from '../../gastos/acoes'
 import { Valor } from '../../financeiro/Olhinho'
 
-type Gasto = { id: string; valorCentavos: number; dia: string; descricao: string | null; categoria: string | null }
+type Gasto = { id: string; valorCentavos: number; dia: string; descricao: string | null; categoria: string | null; comprovante: string | null }
 
 const FORMAS: Record<string, string> = { pix: 'Pix', dinheiro: 'Dinheiro', cartao: 'Cartão', transferencia: 'Transferência', outro: 'Outro' }
 
@@ -109,6 +109,11 @@ export default function Dinheiro({
                   <span className="flex-1">
                     {g.categoria ?? 'Outros'}
                     {g.descricao ? ` · ${g.descricao}` : ''}
+                    {g.comprovante && (
+                      <a href={g.comprovante} target="_blank" rel="noreferrer" className="ml-1 text-pink-700 underline" aria-label="Ver comprovante">
+                        📎
+                      </a>
+                    )}
                   </span>
                   <span className="tabular-nums">
                     <Valor centavos={g.valorCentavos} />

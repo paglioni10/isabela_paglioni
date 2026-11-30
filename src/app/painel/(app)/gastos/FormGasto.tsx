@@ -2,8 +2,9 @@
 
 import { useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Check } from 'lucide-react'
+import { Check, Loader2, ScanLine } from 'lucide-react'
 import { lancarGasto, type DadosGasto } from './acoes'
+import { enviarComprovante } from './comprovante'
 import { ehFalhaDeRede, guardarPendencia } from '../pendencias'
 
 type Opcao = { id: string; nome: string }
@@ -28,6 +29,39 @@ export default function FormGasto({
   // ID gerado no celular: o mesmo envio repetido não duplica
   const novoId = useRef(crypto.randomUUID())
   const mudar = (p: Partial<DadosGasto>) => setD((a) => ({ ...a, ...p }))
+  const [lendo, setLendo] = useState(false)
+  const [avisoFoto, setAvisoFoto] = useState<string | null>(null)
+
+  /** Reduz a foto (cupom não precisa de muita resolução), envia e preenche o que o Gemini leu */
+  async function lerFoto(arquivo: File) {
+    setLendo(true)
+    setAvisoFoto(null)
+    try {
+      const imagem = await createImageBitmap(arquivo, { imageOrientation: 'from-image' })
+      const escala = Math.min(1, 1600 / Math.max(imagem.width, imagem.height))
+      const tela = document.createElement('canvas')
+      tela.width = Math.round(imagem.width * escala)
+      tela.height = Math.round(imagem.height * escala)
+      tela.getContext('2d')!.drawImage(imagem, 0, 0, tela.width, tela.height)
+      imagem.close()
+      const base64 = tela.toDataURL('image/jpeg', 0.75).split(',')[1]
+      const r = await enviarComprovante(base64)
+      if (!r.ok) return setAvisoFoto(r.erro)
+      const l = r.leitura
+      mudar({
+        comprovanteMidiaId: r.midiaId,
+        ...(l?.valor ? { valor: l.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) } : {}),
+        ...(l?.dia ? { dia: l.dia } : {}),
+        ...(l?.descricao ? { descricao: l.descricao } : {}),
+        ...(l?.categoriaId ? { categoriaId: l.categoriaId } : {}),
+      })
+      if (!l || !l.valor) setAvisoFoto('Foto anexada, mas não deu para ler o valor. Preencha à mão.')
+    } catch (err) {
+      setAvisoFoto(ehFalhaDeRede(err) ? 'Sem internet: a leitura do comprovante precisa de internet. Preencha à mão.' : 'Não deu para ler a foto.')
+    } finally {
+      setLendo(false)
+    }
+  }
 
   if (feito)
     return (
@@ -74,6 +108,31 @@ export default function FormGasto({
         })
       }}
     >
+      <div>
+        <label
+          className={`flex min-h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 text-lg font-semibold ring-1 ${
+            d.comprovanteMidiaId ? 'bg-green-50 text-green-900 ring-green-200' : 'bg-white text-pink-800 ring-pink-200 active:bg-pink-50'
+          }`}
+        >
+          {lendo ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <ScanLine className="h-5 w-5" aria-hidden="true" />}
+          {lendo ? 'Lendo o comprovante…' : d.comprovanteMidiaId ? 'Comprovante anexado ✓ (trocar)' : 'Foto do comprovante'}
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="sr-only"
+            disabled={lendo}
+            onChange={(e) => {
+              const arquivo = e.target.files?.[0]
+              e.target.value = ''
+              if (arquivo) void lerFoto(arquivo)
+            }}
+          />
+        </label>
+        <p className="mt-1 text-sm text-gray-500">O valor, o dia e a categoria são preenchidos sozinhos. Confira antes de lançar.</p>
+        {avisoFoto && <p className="mt-1 text-base text-amber-800">{avisoFoto}</p>}
+      </div>
+
       <label className="block">
         <span className="text-lg font-semibold text-gray-900">Valor</span>
         <div className="relative">

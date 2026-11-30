@@ -14,6 +14,8 @@ export type DadosGasto = {
   servicoId: string
   dia: string
   descricao: string
+  /** Foto do comprovante já guardada (ver comprovante.ts) */
+  comprovanteMidiaId?: string
 }
 type Retorno = { ok: true; id: string } | { ok: false; erro: string }
 
@@ -55,6 +57,15 @@ export async function lancarGasto(d: DadosGasto, novoId?: string): Promise<Retor
     servicoId = s?.id ?? null
   }
 
+  let comprovanteMidiaId: string | null = null
+  if (d.comprovanteMidiaId && UUID.test(d.comprovanteMidiaId)) {
+    const [m] = await db
+      .select({ id: schema.midias.id })
+      .from(schema.midias)
+      .where(and(eq(schema.midias.id, d.comprovanteMidiaId), eq(schema.midias.empresaId, empresaId)))
+    comprovanteMidiaId = m?.id ?? null
+  }
+
   const [novo] = await db
     .insert(schema.gastos)
     .values({
@@ -65,6 +76,7 @@ export async function lancarGasto(d: DadosGasto, novoId?: string): Promise<Retor
       valorCentavos,
       dia: d.dia,
       descricao: d.descricao.trim().slice(0, 200) || null,
+      comprovanteMidiaId,
       criadoPor: usuario.id,
     })
     .returning({ id: schema.gastos.id })

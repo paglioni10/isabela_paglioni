@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Foto do comprovante vai por ação do servidor (já reduzida no celular, cerca de 0,5 MB)
+  experimental: { serverActions: { bodySizeLimit: '3mb' } },
   // O endereço antigo da Vercel passa a apontar para o domínio próprio
   async redirects() {
     return [

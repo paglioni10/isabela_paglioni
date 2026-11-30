@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm'
+import { and, desc, eq, notLike } from 'drizzle-orm'
 import { Play } from 'lucide-react'
 import { db, schema } from '../../../../db'
 import { exigirUsuario } from '../../../../lib/sessao'
@@ -29,7 +29,7 @@ export default async function Fotos({ searchParams }: { searchParams: Promise<{ 
   const recentes = await db
     .select({ id: schema.midias.id, chave: schema.midias.chave, tipo: schema.midias.tipo })
     .from(schema.midias)
-    .where(and(eq(schema.midias.empresaId, usuario.empresaId), eq(schema.midias.estado, 'pronta')))
+    .where(and(eq(schema.midias.empresaId, usuario.empresaId), eq(schema.midias.estado, 'pronta'), notLike(schema.midias.chave, '%/comprovantes/%')))
     .orderBy(desc(schema.midias.criadoEm))
     .limit(30)
   const comLink = await Promise.all(recentes.map(async (m) => ({ ...m, url: await linkDeLeitura(m.chave) })))
