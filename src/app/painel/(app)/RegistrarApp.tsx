@@ -21,7 +21,7 @@ export default function RegistrarApp() {
             sessionStorage.setItem('painel_aquecido', '1')
           } catch {}
           if (!jaFeito && navigator.onLine)
-            reg.active?.postMessage({ tipo: 'aquecer', urls: ['/painel', '/painel/agenda', '/painel/agenda/novo', '/painel/fotos', '/painel/instagram'] })
+            reg.active?.postMessage({ tipo: 'aquecer', urls: ['/painel', '/painel/agenda', '/painel/agenda/novo', '/painel/gastos/novo', '/painel/fotos', '/painel/instagram'] })
         })
         .catch(() => {})
     }

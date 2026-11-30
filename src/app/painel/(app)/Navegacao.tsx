@@ -18,7 +18,7 @@ const ABAS = [
 const ACOES = [
   { rotulo: 'Falar', detalhe: 'Diga o que precisa: marcar, remarcar, perguntar da agenda', Icone: Mic, href: 'voz' },
   { rotulo: 'Novo serviço', detalhe: 'Marcar na agenda', Icone: CalendarPlus, href: '/painel/agenda/novo' },
-  { rotulo: 'Novo gasto', detalhe: 'Estacionamento, etiquetas, assistente…', Icone: Receipt, href: null },
+  { rotulo: 'Novo gasto', detalhe: 'Estacionamento, etiquetas, assistente…', Icone: Receipt, href: '/painel/gastos/novo' },
   { rotulo: 'Nova cliente', detalhe: 'Cadastrar alguém', Icone: UserPlus, href: '/painel/clientes/nova' },
   { rotulo: 'Enviar fotos', detalhe: 'Fotos e vídeos de um serviço', Icone: Camera, href: '/painel/fotos' },
 ] as const

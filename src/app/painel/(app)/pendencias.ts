@@ -1,14 +1,16 @@
-// Ações feitas sem internet (marcar ou editar serviço, finalizar, cancelar).
-// Ficam guardadas no celular (IndexedDB) e são enviadas sozinhas quando a
-// internet volta, na ordem em que foram feitas.
+// Ações feitas sem internet (marcar ou editar serviço, finalizar, cancelar,
+// lançar gasto). Ficam guardadas no celular (IndexedDB) e são enviadas sozinhas
+// quando a internet volta, na ordem em que foram feitas.
 
 import { abrir } from './fotos/fila'
 import { cancelarServico, salvarServico, type DadosServico } from './agenda/acoes'
 import { finalizarServico } from './agenda/finalizar'
+import { lancarGasto, type DadosGasto } from './gastos/acoes'
 
 export type Pendencia =
   | { id: string; criadoEm: number; resumo: string; erro?: string; tipo: 'salvarServico'; servicoId: string | null; novoId: string; dados: DadosServico }
   | { id: string; criadoEm: number; resumo: string; erro?: string; tipo: 'finalizar' | 'cancelar'; servicoId: string }
+  | { id: string; criadoEm: number; resumo: string; erro?: string; tipo: 'lancarGasto'; novoId: string; dados: DadosGasto }
 
 type NovaPendencia = Pendencia extends infer P ? (P extends Pendencia ? Omit<P, 'id' | 'criadoEm'> : never) : never
 
@@ -69,10 +71,11 @@ export async function enviarPendencias() {
       try {
         let r: { ok: boolean; erro?: string }
         if (p.tipo === 'salvarServico') r = await salvarServico(p.servicoId, p.dados, p.novoId)
+        else if (p.tipo === 'lancarGasto') r = await lancarGasto(p.dados, p.novoId)
         else if (p.tipo === 'finalizar') r = await finalizarServico(p.servicoId)
         else r = await cancelarServico(p.servicoId)
         // Finalizar/cancelar que "falham" porque já foram feitos contam como feitos
-        if (r.ok || p.tipo !== 'salvarServico') {
+        if (r.ok || p.tipo === 'finalizar' || p.tipo === 'cancelar') {
           await noBanco('readwrite', (l) => l.delete(p.id))
           enviadas++
         } else {

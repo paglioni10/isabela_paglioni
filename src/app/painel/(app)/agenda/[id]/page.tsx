@@ -13,6 +13,8 @@ import AcoesServico from './Acoes'
 import Finalizar from './Finalizar'
 import Ir from '../../Ir'
 import { VerComDigital } from '../../AreaProtegida'
+import Dinheiro from './Dinheiro'
+import { gastosDoServico } from '../../../../../lib/financeiro'
 
 export const dynamic = 'force-dynamic'
 
@@ -103,24 +105,6 @@ export default async function Servico({ params }: { params: Promise<{ id: string
             </div>
           </div>
         )}
-        {s.valorCentavos !== null && (
-          <div className="px-5 py-3">
-            <dt className="text-sm text-gray-500">Valor combinado</dt>
-            <dd className="text-lg text-gray-900">
-              {usuario.confirmado ? (
-                reais(s.valorCentavos)
-              ) : (
-                <span className="flex flex-wrap items-center gap-x-3">
-                  <span className="flex items-center gap-2 text-gray-500">
-                    <Lock className="h-4 w-4" aria-hidden="true" />
-                    Escondido
-                  </span>
-                  <VerComDigital />
-                </span>
-              )}
-            </dd>
-          </div>
-        )}
         {s.assistentes && (
           <div className="px-5 py-3">
             <dt className="text-sm text-gray-500">Assistentes</dt>
@@ -136,6 +120,26 @@ export default async function Servico({ params }: { params: Promise<{ id: string
       </dl>
 
       <Finalizar id={s.id} status={s.status} />
+
+      {/* Dinheiro: valor, recebimento e gastos. Só com a digital (opção C). */}
+      {s.status !== 'cancelado' &&
+        (usuario.confirmado ? (
+          <Dinheiro
+            servicoId={s.id}
+            valorCentavos={s.valorCentavos}
+            recebidoEm={s.recebidoEm?.toISOString() ?? null}
+            formaPagamento={s.formaPagamento}
+            gastos={(await gastosDoServico(usuario.empresaId, s.id)).map((g) => ({ ...g, dia: String(g.dia) }))}
+          />
+        ) : (
+          <section className="mt-8 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white px-5 py-4 ring-1 ring-pink-100">
+            <span className="flex items-center gap-2 text-lg text-gray-700">
+              <Lock className="h-5 w-5 text-gray-500" aria-hidden="true" />
+              Dinheiro do serviço
+            </span>
+            <VerComDigital />
+          </section>
+        ))}
 
       {s.status !== 'cancelado' && (
         <section className="mt-8">

@@ -16,6 +16,8 @@ const campos = {
   assistentes: servicos.assistentes,
   observacoes: servicos.observacoes,
   finalizadoEm: servicos.finalizadoEm,
+  recebidoEm: servicos.recebidoEm,
+  formaPagamento: servicos.formaPagamento,
   tipoId: servicos.tipoId,
   tipo: tiposServico.nome,
   clienteId: clientes.id,
