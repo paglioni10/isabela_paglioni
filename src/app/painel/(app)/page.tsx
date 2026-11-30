@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { and, count, eq, gte, lt, or } from 'drizzle-orm'
-import { BarChart3, Cake, CalendarDays, ChevronRight, Instagram, MessageCircle } from 'lucide-react'
+import { BarChart3, Cake, CalendarDays, ChevronRight, Instagram, MessageCircle, Wallet } from 'lucide-react'
 import { db, schema } from '../../../db'
 import { exigirUsuario } from '../../../lib/sessao'
 import { servicosEntre } from '../../../lib/agenda'
@@ -168,8 +168,15 @@ export default async function Hoje() {
         <p className="text-lg text-gray-900">
           <strong className="text-2xl tabular-nums">{feitosNoMes}</strong> {feitosNoMes === 1 ? 'serviço feito' : 'serviços feitos'}
         </p>
-        <p className="mt-1 text-sm text-gray-500">Faturamento e gastos chegam com o financeiro.</p>
       </div>
+      <Link href="/painel/financeiro" className={`mt-3 flex min-h-16 items-center gap-4 ${cartao} active:bg-pink-50`}>
+        <Wallet className="h-6 w-6 text-pink-700" aria-hidden="true" />
+        <span className="flex-1">
+          <span className="block text-lg font-semibold text-gray-900">Financeiro</span>
+          <span className="block text-sm text-gray-500">Faturamento, gastos e quanto sobrou (pede a digital)</span>
+        </span>
+        <ChevronRight className="h-5 w-5 text-gray-400" aria-hidden="true" />
+      </Link>
 
       <Link href="/painel/metricas" className={`mt-3 flex min-h-16 items-center gap-4 ${cartao} active:bg-pink-50`}>
         <BarChart3 className="h-6 w-6 text-pink-700" aria-hidden="true" />
