@@ -335,3 +335,92 @@ export const gastos = pgTable(
   },
   (t) => [index('gastos_mes').on(t.empresaId, t.dia), index('gastos_servico').on(t.servicoId)]
 )
+
+// ── Orçamentos ──────────────────────────────────────────────────────
+
+/** Ajustes do orçamento e da calculadora de preço (um por empresa) */
+export const ajustesOrcamento = pgTable('ajustes_orcamento', {
+  empresaId: uuid()
+    .primaryKey()
+    .references(() => empresas.id, { onDelete: 'cascade' }),
+  /** Quanto vale a hora de serviço (referência para o preço sugerido) */
+  horaBaseCentavos: integer().notNull().default(10000),
+  /** Quanto ela paga por dia a cada assistente (custo, para calcular a sobra) */
+  diariaAssistenteCentavos: integer(),
+  /** Custo por km rodado, ida e volta somadas */
+  kmCarroCentavos: integer().notNull().default(100),
+  kmUberCentavos: integer().notNull().default(250),
+  /** De onde ela sai (CEP e coordenadas, para calcular a distância) */
+  cepSaida: text(),
+  latSaida: text(),
+  lonSaida: text(),
+  /** Padrões do PDF */
+  sinalPct: integer().notNull().default(50),
+  formasPagamento: text().notNull().default('À vista, cartão ou Pix'),
+  textoConsignado: text(),
+  assinatura: text().notNull().default('At.te, Isa Paglioni'),
+  atualizadoEm: timestamp({ withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+})
+
+/** Modelo de orçamento de cada tipo de serviço (texto base que ela ajusta em cada orçamento) */
+export const modelosOrcamento = pgTable('modelos_orcamento', {
+  id: id(),
+  empresaId: empresaId(),
+  tipoId: uuid()
+    .notNull()
+    .unique()
+    .references(() => tiposServico.id, { onDelete: 'cascade' }),
+  titulo: text().notNull(),
+  /** Uma etapa por linha */
+  etapas: text().notNull().default(''),
+  /** Ex.: "2 dias de trabalho com uma equipe de 2 personal organizers" */
+  escopo: text().notNull().default(''),
+  observacoes: text(),
+  /** Sugestão inicial da calculadora */
+  dias: integer().notNull().default(1),
+  horasPorDia: integer().notNull().default(8),
+  pessoas: integer().notNull().default(2),
+  atualizadoEm: timestamp({ withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+})
+
+export const STATUS_ORCAMENTO = ['rascunho', 'enviado', 'virou_servico', 'nao_fechou'] as const
+
+export const orcamentos = pgTable(
+  'orcamentos',
+  {
+    id: id(),
+    empresaId: empresaId(),
+    /** Número sequencial no ano: 2026-001, 2026-002... */
+    ano: integer().notNull(),
+    numero: integer().notNull(),
+    clienteId: uuid()
+      .notNull()
+      .references(() => clientes.id, { onDelete: 'cascade' }),
+    tipoId: uuid().references(() => tiposServico.id, { onDelete: 'set null' }),
+    titulo: text().notNull(),
+    etapas: text().notNull().default(''),
+    escopo: text().notNull().default(''),
+    observacoes: text(),
+    valorCentavos: integer().notNull(),
+    sinalPct: integer().notNull(),
+    formasPagamento: text().notNull(),
+    textoConsignado: text(),
+    /** Conta da calculadora (só para ela; nunca vai para o PDF) */
+    calculo: jsonb().$type<Record<string, unknown>>(),
+    status: text({ enum: STATUS_ORCAMENTO }).notNull().default('rascunho'),
+    servicoId: uuid().references(() => servicos.id, { onDelete: 'set null' }),
+    enviadoEm: timestamp({ withTimezone: true }),
+    criadoEm: criadoEm(),
+    atualizadoEm: timestamp({ withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [uniqueIndex('orcamentos_numero').on(t.empresaId, t.ano, t.numero), index('orcamentos_cliente').on(t.clienteId)]
+)
