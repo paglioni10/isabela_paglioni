@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { desc, eq } from 'drizzle-orm'
-import { ChevronRight, FilePlus2 } from 'lucide-react'
+import { ChevronRight, FilePlus2, Settings2 } from 'lucide-react'
 import { db, schema } from '../../../../db'
 import { exigirUsuario } from '../../../../lib/sessao'
 import ConfirmarDigital from '../AreaProtegida'
@@ -38,6 +38,10 @@ export default async function Orcamentos() {
           Novo
         </Link>
       </div>
+      <Link href="/painel/orcamentos/ajustes" className="mt-3 flex min-h-11 items-center gap-2 text-base font-semibold text-pink-700">
+        <Settings2 className="h-5 w-5" aria-hidden="true" />
+        Ajustes e modelos por serviço
+      </Link>
       {enviados.length > 0 && (
         <p className="mt-3 text-base text-gray-600">
           {fechados} de {enviados.length} {enviados.length === 1 ? 'orçamento enviado fechou' : 'orçamentos enviados fecharam'}.

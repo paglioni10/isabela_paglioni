@@ -2,6 +2,8 @@
 const nextConfig = {
   // Foto do comprovante vai por ação do servidor (já reduzida no celular, cerca de 0,5 MB)
   experimental: { serverActions: { bodySizeLimit: '3mb' } },
+  // As fontes do PDF do orçamento são lidas do disco: precisam ir junto para a Vercel
+  outputFileTracingIncludes: { '/api/orcamentos/[id]/pdf': ['./src/assets/fontes-pdf/**'] },
   // O endereço antigo da Vercel passa a apontar para o domínio próprio
   async redirects() {
     return [
