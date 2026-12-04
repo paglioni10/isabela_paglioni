@@ -71,7 +71,7 @@ export default function FormOrcamento({
   const [c, setC] = useState<Calculo>(calculoInicial)
   const [busca, setBusca] = useState('')
   const [calcAberta, setCalcAberta] = useState(true)
-  const [distancia, setDistancia] = useState<{ carregando: boolean; texto: string | null }>({ carregando: false, texto: null })
+  const [distancia, setDistancia] = useState<{ carregando: boolean; texto: string | null; lugar?: string | null; mapa?: string }>({ carregando: false, texto: null })
   const [bairroManual, setBairroManual] = useState('')
   const [margem, setMargem] = useState<{ quantidade: number; valorMedioCentavos: number; margemPct: number | null } | null>(null)
   const [erro, setErro] = useState<string | null>(null)
@@ -122,6 +122,8 @@ export default function FormOrcamento({
     setDistancia({
       carregando: false,
       texto: `${String(r.km).replace('.', ',')} km de ida, cerca de ${r.minutos} min de carro${r.precisao !== 'rua' ? ` (calculado pelo ${r.precisao})` : ''}`,
+      lugar: r.lugar,
+      mapa: `https://www.google.com/maps/search/?api=1&query=${r.lat},${r.lon}`,
     })
   }
 
@@ -279,9 +281,21 @@ export default function FormOrcamento({
                   Calcular
                 </button>
               </div>
-              {distancia.texto && <p className="mt-1 text-sm text-gray-600">{distancia.texto}</p>}
-              {(!escolhida || distancia.texto?.includes('sem endereço')) && (
-                <input aria-label="Bairro e cidade para calcular a distância" value={bairroManual} onChange={(e) => setBairroManual(e.target.value)} placeholder="ou digite bairro e cidade" className={`${campo} text-base`} />
+              {distancia.lugar && (
+                <div className="mt-2 rounded-xl bg-green-50 px-3 py-2 ring-1 ring-green-200">
+                  <p className="text-sm text-green-900">O mapa achou:</p>
+                  <p className="text-base font-semibold text-gray-900">{distancia.lugar}</p>
+                  <p className="text-sm text-gray-600">{distancia.texto}</p>
+                  <a href={distancia.mapa} target="_blank" rel="noreferrer" className="mt-1 inline-flex min-h-10 items-center gap-1 text-base font-semibold text-pink-700 underline">
+                    <MapPin className="h-4 w-4" aria-hidden="true" />
+                    Ver no mapa
+                  </a>
+                  <p className="text-sm text-gray-500">Não é esse lugar? Escreva o bairro e a cidade abaixo e toque em Calcular.</p>
+                </div>
+              )}
+              {distancia.texto && !distancia.lugar && <p className="mt-1 text-sm text-gray-600">{distancia.texto}</p>}
+              {(!escolhida || distancia.texto?.includes('sem endereço') || distancia.lugar) && (
+                <input aria-label="Bairro e cidade para calcular a distância" value={bairroManual} onChange={(e) => setBairroManual(e.target.value)} placeholder="bairro e cidade (ex.: Barreiros, São José)" className={`${campo} text-base`} />
               )}
               {!ajustes.temSaida && <p className="mt-1 text-sm text-pink-800">Falta o CEP de saída nos ajustes do orçamento.</p>}
             </div>

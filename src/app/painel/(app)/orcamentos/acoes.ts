@@ -8,7 +8,7 @@ import { exigirUsuario } from '../../../../lib/sessao'
 import { normalizar, telefoneDigitos } from '../../../../lib/clientes'
 import { dataSP, paraCentavos } from '../../../../lib/datas'
 import { lerAjustes, margemReal } from '../../../../lib/orcamentos'
-import { coordenadasDoCep, coordenadasDoEndereco, rota, type Coordenadas } from '../../../../lib/distancia'
+import { coordenadasDoCep, coordenadasDoEndereco, coordenadasDoTexto, rota, type Coordenadas } from '../../../../lib/distancia'
 
 const { orcamentos, ajustesOrcamento, clientes, servicos } = schema
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -131,7 +131,7 @@ export async function calcularDistancia(clienteId: string, enderecoOutro?: strin
   }
 
   let destino
-  if (enderecoOutro?.trim()) destino = await coordenadasDoEndereco(enderecoOutro)
+  if (enderecoOutro?.trim()) destino = await coordenadasDoTexto(enderecoOutro)
   else {
     const [c] = await db
       .select({ endereco: clientes.endereco, bairro: clientes.bairro, cidade: clientes.cidade })
@@ -144,7 +144,7 @@ export async function calcularDistancia(clienteId: string, enderecoOutro?: strin
   if (!destino) return { ok: false as const, erro: 'Não achei esse endereço no mapa. Tente só o bairro e a cidade.' }
   const r = await rota(saida, destino).catch(() => null)
   if (!r) return { ok: false as const, erro: 'O mapa não respondeu. Tente de novo ou digite os km.' }
-  return { ok: true as const, km: r.km, minutos: r.minutos, precisao: destino.precisao }
+  return { ok: true as const, km: r.km, minutos: r.minutos, precisao: destino.precisao, lugar: destino.nome ?? null, lat: destino.lat, lon: destino.lon }
 }
 
 export async function verMargemReal(tipoId: string) {
