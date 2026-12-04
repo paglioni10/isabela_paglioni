@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { CalendarDays, Camera, Home, Instagram, Mic, Plus, Receipt, UserPlus, Users, X, CalendarPlus } from 'lucide-react'
+import { CalendarDays, Camera, FileText, Home, Instagram, Mic, Plus, Receipt, UserPlus, Users, X, CalendarPlus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import Voz from './voz/Voz'
 
@@ -19,6 +19,7 @@ const ACOES = [
   { rotulo: 'Falar', detalhe: 'Diga o que precisa: marcar, remarcar, perguntar da agenda', Icone: Mic, href: 'voz' },
   { rotulo: 'Novo serviço', detalhe: 'Marcar na agenda', Icone: CalendarPlus, href: '/painel/agenda/novo' },
   { rotulo: 'Novo gasto', detalhe: 'Estacionamento, etiquetas, assistente…', Icone: Receipt, href: '/painel/gastos/novo' },
+  { rotulo: 'Novo orçamento', detalhe: 'Monta o PDF a partir do modelo do serviço', Icone: FileText, href: '/painel/orcamentos/novo' },
   { rotulo: 'Nova cliente', detalhe: 'Cadastrar alguém', Icone: UserPlus, href: '/painel/clientes/nova' },
   { rotulo: 'Enviar fotos', detalhe: 'Fotos e vídeos de um serviço', Icone: Camera, href: '/painel/fotos' },
 ] as const

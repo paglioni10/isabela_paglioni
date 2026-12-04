@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { AtSign, CalendarPlus, Cake, Check, ChevronRight, MapPin, MessageCircle, Pencil, Phone, X } from 'lucide-react'
+import { AtSign, CalendarPlus, Cake, Check, ChevronRight, FileText, MapPin, MessageCircle, Pencil, Phone, X } from 'lucide-react'
+import { desc, eq } from 'drizzle-orm'
+import { db, schema } from '../../../../../db'
 import { historicoDaCliente, periodicidadePorExtenso } from '../../../../../lib/historico'
 import { NOMES_STATUS } from '../../../../../lib/agenda'
 import { diaCurto, hojeSP, horaSP, partesSP } from '../../../../../lib/datas'
@@ -24,6 +26,12 @@ export default async function FichaCliente({ params }: { params: Promise<{ id: s
     c.aniversarioDia && c.aniversarioMes ? `${c.aniversarioDia} de ${MESES[c.aniversarioMes - 1]}${c.anoNascimento ? ` de ${c.anoNascimento}` : ''}` : null
   const endereco = [c.endereco, c.bairro, c.cidade].filter(Boolean).join(', ')
   const h = await historicoDaCliente(usuario.empresaId, c.id)
+  const orcs = await db
+    .select({ id: schema.orcamentos.id, ano: schema.orcamentos.ano, numero: schema.orcamentos.numero, titulo: schema.orcamentos.titulo, status: schema.orcamentos.status })
+    .from(schema.orcamentos)
+    .where(eq(schema.orcamentos.clienteId, c.id))
+    .orderBy(desc(schema.orcamentos.criadoEm))
+    .limit(10)
 
   return (
     <section>
@@ -81,13 +89,37 @@ export default async function FichaCliente({ params }: { params: Promise<{ id: s
               : `Boa hora para oferecer de novo: a partir de ${diaCurto(h.retorno)}/${h.retorno.slice(0, 4)}.`}
           </p>
         )}
-        <Link
-          href={`/painel/agenda/novo?cliente=${c.id}`}
-          className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-pink-600 px-4 text-base font-semibold text-white active:bg-pink-700"
-        >
-          <CalendarPlus className="h-5 w-5" aria-hidden="true" />
-          Marcar serviço
-        </Link>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <Link
+            href={`/painel/agenda/novo?cliente=${c.id}`}
+            className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-pink-600 px-3 text-base font-semibold text-white active:bg-pink-700"
+          >
+            <CalendarPlus className="h-5 w-5" aria-hidden="true" />
+            Marcar serviço
+          </Link>
+          <Link
+            href={`/painel/orcamentos/novo?cliente=${c.id}`}
+            className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-white px-3 text-base font-semibold text-pink-800 ring-1 ring-pink-200 active:bg-pink-50"
+          >
+            <FileText className="h-5 w-5" aria-hidden="true" />
+            Orçamento
+          </Link>
+        </div>
+        {orcs.length > 0 && (
+          <ul className="mt-4 space-y-1 border-t border-pink-50 pt-3">
+            {orcs.map((o) => (
+              <li key={o.id}>
+                <Link href={`/painel/orcamentos/${o.id}`} className="flex min-h-11 items-center gap-2 text-base text-gray-700">
+                  <FileText className="h-4 w-4 text-gray-400" aria-hidden="true" />
+                  <span className="flex-1">
+                    Orçamento nº {o.ano}-{String(o.numero).padStart(3, '0')} · {o.titulo}
+                  </span>
+                  <span className="text-sm text-gray-500">{({ rascunho: 'não enviado', enviado: 'enviado', virou_servico: 'fechou', nao_fechou: 'não fechou' } as Record<string, string>)[o.status]}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <dl className="mt-6 divide-y divide-pink-50 rounded-2xl bg-white ring-1 ring-pink-100">

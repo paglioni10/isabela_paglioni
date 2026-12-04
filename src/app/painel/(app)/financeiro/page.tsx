@@ -129,6 +129,10 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
           <ChevronRight className="h-6 w-6" />
         </Link>
       </nav>
+      <Link href="/painel/orcamentos" className="mt-3 flex min-h-12 items-center justify-between rounded-2xl bg-white px-5 text-base font-semibold text-pink-800 ring-1 ring-pink-100 active:bg-pink-50">
+        Orçamentos
+        <ChevronRight className="h-5 w-5" aria-hidden="true" />
+      </Link>
 
       <dl className="mt-5 grid grid-cols-2 gap-2">
         {[
