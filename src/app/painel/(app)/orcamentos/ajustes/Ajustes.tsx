@@ -44,7 +44,7 @@ export function FormAjustes({ inicial }: { inicial: DadosAjustes }) {
       <p className="text-sm font-semibold uppercase tracking-wide text-amber-800">Calculadora (só você vê)</p>
       <div className="grid grid-cols-2 gap-3">
         <label className="block text-base text-gray-700">
-          Hora de serviço (R$)
+          Sua hora (R$)
           <input inputMode="decimal" value={d.horaBase} onChange={(e) => mudar({ horaBase: e.target.value })} className={campo} />
         </label>
         <label className="block text-base text-gray-700">

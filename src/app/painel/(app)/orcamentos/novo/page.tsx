@@ -40,6 +40,7 @@ export default async function NovoOrcamento({ searchParams }: { searchParams: Pr
           pessoas: modelo?.pessoas ?? 2,
           horaBase: emReais(ajustes.horaBaseCentavos),
           diaria: emReais(ajustes.diariaAssistenteCentavos),
+          deslAssistente: '',
           kmIda: '',
           modo: 'carro',
         }}

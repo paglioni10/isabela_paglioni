@@ -45,6 +45,7 @@ export default async function EditarOrcamento({ params }: { params: Promise<{ id
           pessoas: num(calc.pessoas, 2),
           horaBase: txt(calc.horaBase, emReais(ajustes.horaBaseCentavos)),
           diaria: txt(calc.diaria, emReais(ajustes.diariaAssistenteCentavos)),
+          deslAssistente: txt(calc.deslAssistente, ''),
           kmIda: txt(calc.kmIda, ''),
           modo: calc.modo === 'uber' ? 'uber' : 'carro',
         }}

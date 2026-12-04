@@ -1,6 +1,9 @@
 // Calculadora de preço do orçamento (só para a Isa; nada disto vai para o PDF).
-// Parte da hora base de serviço da equipe e soma o deslocamento. Mostra também
-// os custos (assistentes e deslocamento) e quanto deve sobrar.
+// O preço soma:
+//  - as horas da Isa × a hora base dela (valor individual);
+//  - a diária de cada assistente, mais o deslocamento dela;
+//  - o deslocamento da Isa (ida e volta, todos os dias).
+// "Sobra" é o valor fechado menos o que ela paga (assistentes e deslocamentos).
 
 export type EntradaCalculo = {
   dias: number
@@ -9,6 +12,8 @@ export type EntradaCalculo = {
   pessoas: number
   horaBaseCentavos: number
   diariaAssistenteCentavos: number | null
+  /** Deslocamento de cada assistente por dia (ida e volta), em centavos */
+  deslAssistenteCentavos: number
   /** Distância só de ida, em km */
   kmIda: number | null
   modo: 'carro' | 'uber'
@@ -18,11 +23,14 @@ export type EntradaCalculo = {
 
 export type ResultadoCalculo = {
   horas: number
+  assistentes: number
+  /** Horas da Isa × hora base */
   trabalhoCentavos: number
+  /** Diárias + deslocamento das assistentes (null se falta a diária e há assistente) */
+  assistentesCentavos: number | null
   deslocamentoCentavos: number
   /** Arredondado para cima, de R$ 50 em R$ 50 */
   sugeridoCentavos: number
-  assistentesCentavos: number | null
   custosCentavos: number
 }
 
@@ -32,18 +40,23 @@ export function calcular(e: EntradaCalculo): ResultadoCalculo {
   const dias = Math.max(1, e.dias || 1)
   const horas = dias * Math.max(1, e.horasPorDia || 1)
   const trabalhoCentavos = horas * e.horaBaseCentavos
-  // Ida e volta, todos os dias
+  const assistentes = Math.max(0, (e.pessoas || 1) - 1)
+  const assistentesCentavos =
+    assistentes === 0
+      ? 0
+      : e.diariaAssistenteCentavos !== null
+        ? assistentes * dias * (e.diariaAssistenteCentavos + (e.deslAssistenteCentavos || 0))
+        : null
   const custoKm = e.modo === 'uber' ? e.kmUberCentavos : e.kmCarroCentavos
   const deslocamentoCentavos = e.kmIda ? Math.round(e.kmIda * 2 * dias * custoKm) : 0
-  const sugeridoCentavos = Math.ceil((trabalhoCentavos + deslocamentoCentavos) / ARREDONDAR) * ARREDONDAR
-  const assistentes = Math.max(0, (e.pessoas || 1) - 1)
-  const assistentesCentavos = e.diariaAssistenteCentavos !== null ? assistentes * dias * e.diariaAssistenteCentavos : null
+  const sugeridoCentavos = Math.ceil((trabalhoCentavos + (assistentesCentavos ?? 0) + deslocamentoCentavos) / ARREDONDAR) * ARREDONDAR
   return {
     horas,
+    assistentes,
     trabalhoCentavos,
+    assistentesCentavos,
     deslocamentoCentavos,
     sugeridoCentavos,
-    assistentesCentavos,
     custosCentavos: (assistentesCentavos ?? 0) + deslocamentoCentavos,
   }
 }

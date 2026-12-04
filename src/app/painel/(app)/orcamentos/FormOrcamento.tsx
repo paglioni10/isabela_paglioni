@@ -31,6 +31,7 @@ type Calculo = {
   pessoas: number
   horaBase: string
   diaria: string
+  deslAssistente: string
   kmIda: string
   modo: 'carro' | 'uber'
 }
@@ -90,6 +91,7 @@ export default function FormOrcamento({
     pessoas: c.pessoas,
     horaBaseCentavos: paraCentavos(c.horaBase) ?? ajustes.horaBaseCentavos,
     diariaAssistenteCentavos: c.diaria.trim() ? paraCentavos(c.diaria) : null,
+    deslAssistenteCentavos: paraCentavos(c.deslAssistente) ?? 0,
     kmIda: c.kmIda.trim() ? Number(c.kmIda.replace(',', '.')) : null,
     modo: c.modo,
     kmCarroCentavos: ajustes.kmCarroCentavos,
@@ -244,7 +246,7 @@ export default function FormOrcamento({
             </div>
             <div className="grid grid-cols-2 gap-2">
               <label className="block text-base text-gray-700">
-                Hora de serviço (R$)
+                Sua hora (R$)
                 <input inputMode="decimal" value={c.horaBase} onChange={(e) => mudarC({ horaBase: e.target.value })} className={campo} />
               </label>
               <label className="block text-base text-gray-700">
@@ -252,6 +254,12 @@ export default function FormOrcamento({
                 <input inputMode="decimal" value={c.diaria} onChange={(e) => mudarC({ diaria: e.target.value })} placeholder="quanto você paga" className={campo} />
               </label>
             </div>
+            {c.pessoas > 1 && (
+              <label className="block text-base text-gray-700">
+                Deslocamento da assistente por dia (R$, ida e volta)
+                <input inputMode="decimal" value={c.deslAssistente} onChange={(e) => mudarC({ deslAssistente: e.target.value })} placeholder="0" className={campo} />
+              </label>
+            )}
 
             <div>
               <div className="flex items-center justify-between">
@@ -279,13 +287,19 @@ export default function FormOrcamento({
             </div>
 
             <dl className="space-y-1 rounded-xl bg-amber-50/60 px-3 py-3 text-base">
-              <div className="flex justify-between"><dt>{resultado.horas} h × {reais(paraCentavos(c.horaBase) ?? ajustes.horaBaseCentavos)}</dt><dd className="tabular-nums">{reais(resultado.trabalhoCentavos)}</dd></div>
+              <div className="flex justify-between"><dt>Suas {resultado.horas} h × {reais(paraCentavos(c.horaBase) ?? ajustes.horaBaseCentavos)}</dt><dd className="tabular-nums">{reais(resultado.trabalhoCentavos)}</dd></div>
+              {resultado.assistentes > 0 && (
+                <div className="flex justify-between">
+                  <dt>{resultado.assistentes === 1 ? 'Assistente' : `${resultado.assistentes} assistentes`} ({c.dias} {c.dias === 1 ? 'diária' : 'diárias'} + deslocamento)</dt>
+                  <dd className="tabular-nums">{resultado.assistentesCentavos === null ? 'falta a diária' : reais(resultado.assistentesCentavos)}</dd>
+                </div>
+              )}
               <div className="flex justify-between">
-                <dt className="flex items-center gap-1"><Car className="h-4 w-4" aria-hidden="true" /> Deslocamento ({c.modo === 'uber' ? 'Uber' : 'carro'}, ida e volta{c.dias > 1 ? `, ${c.dias} dias` : ''})</dt>
+                <dt className="flex items-center gap-1"><Car className="h-4 w-4" aria-hidden="true" /> Seu deslocamento ({c.modo === 'uber' ? 'Uber' : 'carro'}, ida e volta{c.dias > 1 ? `, ${c.dias} dias` : ''})</dt>
                 <dd className="tabular-nums">{reais(resultado.deslocamentoCentavos)}</dd>
               </div>
               <div className="flex justify-between border-t border-amber-200 pt-1 font-semibold"><dt>Preço sugerido</dt><dd className="tabular-nums">{reais(resultado.sugeridoCentavos)}</dd></div>
-              <div className="flex justify-between text-gray-600"><dt>Seus custos (assistentes + deslocamento)</dt><dd className="tabular-nums">{resultado.assistentesCentavos === null ? 'falta a diária' : reais(resultado.custosCentavos)}</dd></div>
+              <div className="flex justify-between text-gray-600"><dt>O que você paga (assistentes + deslocamentos)</dt><dd className="tabular-nums">{resultado.assistentesCentavos === null ? 'falta a diária' : reais(resultado.custosCentavos)}</dd></div>
               {sobra !== null && resultado.assistentesCentavos !== null && valorAtual && (
                 <div className="flex justify-between font-semibold text-green-800"><dt>Sobra com o valor escolhido</dt><dd className="tabular-nums">{reais(sobra)} ({Math.round((sobra / valorAtual) * 100)}%)</dd></div>
               )}
