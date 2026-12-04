@@ -5,7 +5,7 @@ import { AparelhosDigital } from '../../digital'
 import Notificacoes from '../../Notificacoes'
 import Sair from './Sair'
 import Link from 'next/link'
-import { ChevronRight, ListChecks } from 'lucide-react'
+import { ChevronRight, ListChecks, MessageCircle } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
 
@@ -45,6 +45,14 @@ export default async function Conta() {
       >
         <ListChecks className="h-5 w-5 text-pink-700" aria-hidden="true" />
         <span className="flex-1 text-lg text-gray-900">Orçamento: ajustes e modelos</span>
+        <ChevronRight className="h-5 w-5 text-gray-400" aria-hidden="true" />
+      </Link>
+      <Link
+        href="/painel/mensagens/modelos"
+        className="mt-2 flex min-h-14 items-center gap-3 rounded-2xl bg-white px-5 py-3 ring-1 ring-pink-100 active:bg-pink-50"
+      >
+        <MessageCircle className="h-5 w-5 text-pink-700" aria-hidden="true" />
+        <span className="flex-1 text-lg text-gray-900">Textos das mensagens</span>
         <ChevronRight className="h-5 w-5 text-gray-400" aria-hidden="true" />
       </Link>
 

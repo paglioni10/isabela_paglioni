@@ -5,7 +5,7 @@ import { db, schema } from '../../../db'
 import { exigirUsuario } from '../../../lib/sessao'
 import { servicosEntre } from '../../../lib/agenda'
 import { dataSP, diaCurto, diaPorExtenso, hojeSP, horaSP, partesSP, proximoMes, somarDias } from '../../../lib/datas'
-import { linkWhatsApp } from '../../../lib/clientes'
+import { mensagensParaHoje } from '../../../lib/relacionamento'
 import { OfertaDigital } from '../digital'
 
 export const dynamic = 'force-dynamic'
@@ -16,6 +16,16 @@ const saudacao = () => {
 }
 
 const cartao = 'rounded-2xl bg-white px-5 py-4 ring-1 ring-pink-100'
+const CURTO: Record<string, string> = {
+  aniversario: 'aniversário',
+  natal: 'Natal',
+  ano_novo: 'Ano Novo',
+  dia_maes: 'Dia das Mães',
+  dia_mulher: 'Dia da Mulher',
+  pos_avaliacao: 'pós-serviço',
+  pos_casa_nova: 'casa nova',
+  reativar: 'clientes para chamar de volta',
+}
 
 // Tela "Hoje": o dia da Isa num lugar só
 export default async function Hoje() {
@@ -25,7 +35,7 @@ export default async function Hoje() {
   const proximos7 = Array.from({ length: 7 }, (_, i) => somarDias(hoje, i))
   const inicioDoMes = `${hoje.slice(0, 7)}-01`
 
-  const [semana, [{ paraAprovar }], aniversariantes, [{ feitosNoMes }]] = await Promise.all([
+  const [semana, [{ paraAprovar }], aniversariantes, [{ feitosNoMes }], mensagens] = await Promise.all([
     servicosEntre(empresaId, dataSP(hoje), dataSP(somarDias(hoje, 7))),
     db
       .select({ paraAprovar: count() })
@@ -58,6 +68,7 @@ export default async function Hoje() {
           lt(schema.servicos.inicio, dataSP(proximoMes(inicioDoMes)))
         )
       ),
+    mensagensParaHoje(empresaId).catch(() => []),
   ])
 
   const ativos = semana.filter((s) => s.status !== 'cancelado')
@@ -81,6 +92,19 @@ export default async function Hoje() {
           <Instagram className="h-6 w-6 text-pink-700" aria-hidden="true" />
           <span className="flex-1 text-lg font-semibold text-gray-900">
             {paraAprovar} {paraAprovar === 1 ? 'post para aprovar' : 'posts para aprovar'}
+          </span>
+          <ChevronRight className="h-5 w-5 text-gray-400" aria-hidden="true" />
+        </Link>
+      )}
+
+      {mensagens.length > 0 && (
+        <Link href="/painel/mensagens" className={`mt-3 flex min-h-16 items-center gap-4 ${cartao} ring-2 ring-green-300 active:bg-green-50`}>
+          <MessageCircle className="h-6 w-6 text-green-700" aria-hidden="true" />
+          <span className="flex-1">
+            <span className="block text-lg font-semibold text-gray-900">
+              {mensagens.length} {mensagens.length === 1 ? 'mensagem para mandar' : 'mensagens para mandar'}
+            </span>
+            <span className="block text-sm text-gray-500">{[...new Set(mensagens.map((m) => CURTO[m.chave]))].join(', ')}</span>
           </span>
           <ChevronRight className="h-5 w-5 text-gray-400" aria-hidden="true" />
         </Link>
@@ -136,7 +160,6 @@ export default async function Hoje() {
           <ul className="mt-3 space-y-2">
             {aniversariantes.map((a) => {
               const ehHoje = a.mes === Number(hoje.slice(5, 7)) && a.dia === Number(hoje.slice(8, 10))
-              const primeiroNome = a.nome.split(' ')[0]
               return (
                 <li key={a.id} className={`flex items-center gap-3 ${cartao} ${ehHoje ? 'ring-2 ring-pink-300' : ''}`}>
                   <Cake className="h-6 w-6 shrink-0 text-pink-700" aria-hidden="true" />
@@ -144,17 +167,15 @@ export default async function Hoje() {
                     <span className="block text-lg font-semibold text-gray-900">{a.nome}</span>
                     <span className="block text-base text-gray-500">{ehHoje ? 'Hoje!' : `${String(a.dia).padStart(2, '0')}/${String(a.mes).padStart(2, '0')}`}</span>
                   </span>
-                  {a.telefone && ehHoje && (
-                    <a
-                      href={linkWhatsApp(a.telefone, `Feliz aniversário, ${primeiroNome}! 🎉 Que seu novo ano seja leve, organizado e cheio de coisas boas. Um abraço, Isa`)}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label={`Mandar parabéns para ${a.nome} no WhatsApp`}
+                  {a.telefone && ehHoje && mensagens.some((m) => m.chave === 'aniversario' && m.clienteId === a.id) && (
+                    <Link
+                      href="/painel/mensagens"
+                      aria-label={`Mandar parabéns para ${a.nome}`}
                       className="flex min-h-12 items-center gap-2 rounded-xl bg-green-700 px-3 text-base font-semibold text-white active:bg-green-800"
                     >
                       <MessageCircle className="h-5 w-5" aria-hidden="true" />
                       Parabéns
-                    </a>
+                    </Link>
                   )}
                 </li>
               )

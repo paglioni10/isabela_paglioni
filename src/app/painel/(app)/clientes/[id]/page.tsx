@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { AtSign, CalendarPlus, Cake, Check, ChevronRight, FileText, MapPin, MessageCircle, Pencil, Phone, X } from 'lucide-react'
-import { desc, eq } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 import { db, schema } from '../../../../../db'
 import { historicoDaCliente, periodicidadePorExtenso } from '../../../../../lib/historico'
 import { NOMES_STATUS } from '../../../../../lib/agenda'
@@ -11,6 +11,7 @@ import { exigirUsuario } from '../../../../../lib/sessao'
 import { buscarCliente } from '../../../../../lib/cliente-busca'
 import { MESES, NOMES_ORIGEM, formatarTelefone, linkWhatsApp } from '../../../../../lib/clientes'
 import ConfirmarDigital from '../../AreaProtegida'
+import { NOMES_MENSAGEM } from '../../../../../lib/relacionamento'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,6 +33,12 @@ export default async function FichaCliente({ params }: { params: Promise<{ id: s
     .where(eq(schema.orcamentos.clienteId, c.id))
     .orderBy(desc(schema.orcamentos.criadoEm))
     .limit(10)
+  const mensagens = await db
+    .select({ id: schema.contatos.id, chave: schema.contatos.chave, quando: schema.contatos.criadoEm })
+    .from(schema.contatos)
+    .where(and(eq(schema.contatos.clienteId, c.id), eq(schema.contatos.resultado, 'enviado')))
+    .orderBy(desc(schema.contatos.criadoEm))
+    .limit(8)
 
   return (
     <section>
@@ -116,6 +123,19 @@ export default async function FichaCliente({ params }: { params: Promise<{ id: s
                   </span>
                   <span className="text-sm text-gray-500">{({ rascunho: 'não enviado', enviado: 'enviado', virou_servico: 'fechou', nao_fechou: 'não fechou' } as Record<string, string>)[o.status]}</span>
                 </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {mensagens.length > 0 && (
+          <ul className="mt-4 space-y-1 border-t border-pink-50 pt-3">
+            {mensagens.map((m) => (
+              <li key={m.id} className="flex min-h-9 items-center gap-2 text-base text-gray-700">
+                <MessageCircle className="h-4 w-4 text-green-700" aria-hidden="true" />
+                <span className="flex-1">{NOMES_MENSAGEM[m.chave]}</span>
+                <span className="text-sm text-gray-500">
+                  {diaCurto(partesSP(m.quando).dia)}/{partesSP(m.quando).dia.slice(0, 4)}
+                </span>
               </li>
             ))}
           </ul>
