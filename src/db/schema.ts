@@ -424,3 +424,66 @@ export const orcamentos = pgTable(
   },
   (t) => [uniqueIndex('orcamentos_numero').on(t.empresaId, t.ano, t.numero), index('orcamentos_cliente').on(t.clienteId)]
 )
+
+// ── Fase 3: relacionamento ──────────────────────────────────────────
+
+/** Mensagens que o painel prepara e a Isa manda pelo WhatsApp (nada sai sozinho) */
+export const CHAVES_MENSAGEM = [
+  'aniversario',
+  'natal',
+  'ano_novo',
+  'dia_maes',
+  'dia_mulher',
+  'pos_avaliacao',
+  'pos_casa_nova',
+  'reativar',
+] as const
+export type ChaveMensagem = (typeof CHAVES_MENSAGEM)[number]
+
+/** Texto de cada mensagem, editável no painel. {nome} vira o primeiro nome da cliente. */
+export const modelosMensagem = pgTable(
+  'modelos_mensagem',
+  {
+    id: id(),
+    empresaId: empresaId(),
+    chave: text({ enum: CHAVES_MENSAGEM }).notNull(),
+    texto: text().notNull(),
+    ativo: boolean().notNull().default(true),
+    /** Pós-serviço: quantos dias depois de finalizar */
+    diasDepois: integer(),
+    atualizadoEm: timestamp({ withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [uniqueIndex('modelos_mensagem_chave').on(t.empresaId, t.chave)]
+)
+
+/** Ajustes do relacionamento (um por empresa) */
+export const ajustesMensagens = pgTable('ajustes_mensagens', {
+  empresaId: uuid()
+    .primaryKey()
+    .references(() => empresas.id, { onDelete: 'cascade' }),
+  /** Link para a cliente avaliar no Google (vai no lugar de {link_avaliacao}) */
+  linkAvaliacao: text(),
+  /** Último dia em que o aviso "mensagens para mandar" foi enviado */
+  avisadoEm: date(),
+})
+
+/** O que já foi mandado (ou pulado), para não aparecer de novo */
+export const contatos = pgTable(
+  'contatos',
+  {
+    id: id(),
+    empresaId: empresaId(),
+    clienteId: uuid()
+      .notNull()
+      .references(() => clientes.id, { onDelete: 'cascade' }),
+    chave: text({ enum: CHAVES_MENSAGEM }).notNull(),
+    /** Qual ocasião: o ano (datas), o serviço (pós-serviço) ou a data de retorno (reativar) */
+    referencia: text().notNull(),
+    resultado: text({ enum: ['enviado', 'pulado'] }).notNull(),
+    criadoEm: criadoEm(),
+  },
+  (t) => [uniqueIndex('contatos_ocasiao').on(t.empresaId, t.clienteId, t.chave, t.referencia), index('contatos_cliente').on(t.clienteId)]
+)
