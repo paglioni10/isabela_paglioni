@@ -139,7 +139,7 @@ export async function mensagensParaHoje(empresaId: string): Promise<Pendencia[]>
       }
       const base = { referencia: s.id, clienteId: s.clienteId, nome: s.nome, telefone: s.telefone }
       if (posAvaliacao?.ativo && caiu(posAvaliacao.diasDepois))
-        candidatas.push({ ...base, chave: 'pos_avaliacao', motivo: `${s.tipo ?? 'Serviço'} finalizado em ${diaCurto(feito)}` })
+        candidatas.push({ ...base, chave: 'pos_avaliacao', motivo: `${s.tipo ?? 'Serviço'} · feito em ${diaCurto(feito)}` })
       if (posCasaNova?.ativo && /mudan/i.test(s.tipo ?? '') && caiu(posCasaNova.diasDepois))
         candidatas.push({ ...base, chave: 'pos_casa_nova', motivo: `Mudança em ${diaCurto(feito)}` })
     }
@@ -204,6 +204,10 @@ export async function mensagensParaHoje(empresaId: string): Promise<Pendencia[]>
     .map((c) => ({
       ...c,
       texto: (modelos.get(c.chave)?.texto ?? '')
+        // Sem link de avaliação cadastrado, tira a linha que pediria o link
+        .split(/\r?\n/)
+        .filter((linha) => linkAvaliacao || !linha.includes('{link_avaliacao}'))
+        .join('\n')
         .replaceAll('{nome}', primeiroNome(c.nome))
         .replaceAll('{ano}', c.chave === 'ano_novo' ? c.referencia : hoje.slice(0, 4))
         .replaceAll('{link_avaliacao}', linkAvaliacao ?? ''),
