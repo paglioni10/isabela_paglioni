@@ -2,6 +2,7 @@
 // 0. Avisa no celular sobre posts para aprovar, lembretes e pedidos de ajuste.
 // 1. Confere posts que já foram enviados e estavam sendo processados (vídeos).
 // 2. Envia os posts aprovados cujo horário chegou.
+// Também manda, uma vez por dia depois das 8h, o aviso das mensagens para clientes.
 // Nada é publicado sem status "aprovado", que só a Isa marca no painel.
 
 import { NextResponse } from 'next/server'
@@ -18,6 +19,8 @@ import {
 import { notificar, type Aviso } from '../../../../lib/notificar'
 import { linkDeLeitura } from '../../../../lib/r2'
 import { nomeDoFormato, quando } from '../../../../lib/posts'
+import { mensagensParaHoje } from '../../../../lib/relacionamento'
+import { hojeSP } from '../../../../lib/datas'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -127,6 +130,33 @@ export async function GET(request: Request) {
     }
   } catch (err) {
     report.push({ id: 'notificacoes', result: `erro: ${err instanceof Error ? err.message : String(err)}` })
+  }
+
+  // Aviso do dia: mensagens para mandar às clientes (aniversários, pós-serviço...).
+  // Uma vez por dia; no horário de silêncio fica para depois. Nunca atrapalha a publicação.
+  try {
+    const hoje = hojeSP()
+    const empresas = await db.select().from(schema.ajustesMensagens)
+    for (const e of empresas) {
+      if (e.avisadoEm === hoje) continue
+      const lista = await mensagensParaHoje(e.empresaId)
+      if (lista.length > 0) {
+        const r = await notificar(e.empresaId, {
+          title: lista.length === 1 ? '1 mensagem para mandar hoje' : `${lista.length} mensagens para mandar hoje`,
+          body: [...new Set(lista.map((m) => m.nome.split(' ')[0]))].slice(0, 4).join(', ') + (lista.length > 4 ? '…' : ''),
+          url: '/painel/mensagens',
+          tag: 'mensagens',
+        })
+        if (r.adiado || r.erro) {
+          report.push({ id: 'mensagens', result: r.adiado ? 'adiado: horário de silêncio' : `não enviado: ${r.erro}` })
+          continue
+        }
+        report.push({ id: 'mensagens', result: `${lista.length} mensagem(ns), ${r.enviados} aparelho(s) avisado(s)` })
+      }
+      await db.update(schema.ajustesMensagens).set({ avisadoEm: hoje }).where(eq(schema.ajustesMensagens.empresaId, e.empresaId))
+    }
+  } catch (err) {
+    report.push({ id: 'mensagens', result: `erro: ${err instanceof Error ? err.message : String(err)}` })
   }
 
   // 1. Posts em processamento (vídeos e carrosséis, que a Meta processa aos poucos)
