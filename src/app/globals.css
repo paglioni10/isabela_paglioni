@@ -49,3 +49,14 @@ body {
     --tw-rotate: 0deg !important;
   }
 }
+
+/* ── Painel da Isa (app instalado) ─────────────────────────────── */
+/* Nada pode deixar a tela mais larga que o celular (a tela "deslizava para os lados") */
+:root:has([data-painel]),
+:root:has([data-painel]) body {
+  overflow-x: clip;
+}
+/* Em linha com outras coisas, texto longo encolhe e corta em vez de empurrar a tela */
+[data-painel] :where(.flex-1) {
+  min-width: 0;
+}

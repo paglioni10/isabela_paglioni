@@ -128,13 +128,13 @@ export default async function Instagram() {
                 rel="noreferrer"
                 className="flex items-center gap-3 rounded-2xl bg-white px-5 py-3 ring-1 ring-pink-100 active:bg-pink-50"
               >
-                <span className="flex-1">
+                <span className="min-w-0 flex-1">
                   <span className="block text-base font-semibold text-gray-900">
                     {nomeDoFormato(p.formato)} · {quando(p.publicadoEm)}
                   </span>
                   <span className="block truncate text-base text-gray-600">{p.legenda.split('\n')[0] || 'Sem legenda'}</span>
                 </span>
-                {p.permalink && <ExternalLink className="h-5 w-5 text-gray-500" aria-label="Abrir no Instagram" />}
+                {p.permalink && <ExternalLink className="h-5 w-5 shrink-0 text-gray-500" aria-label="Abrir no Instagram" />}
               </a>
             </li>
           ))}

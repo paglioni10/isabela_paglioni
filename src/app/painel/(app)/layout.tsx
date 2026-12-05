@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: 'Painel da Isa', robots: { index: fal
 export default async function PainelLayout({ children }: { children: React.ReactNode }) {
   await exigirUsuario()
   return (
-    <div className="mx-auto flex min-h-dvh max-w-xl flex-col px-5 pb-32 pt-[calc(env(safe-area-inset-top)+1.25rem)] text-lg">
+    <div data-painel className="mx-auto flex min-h-dvh w-full max-w-xl flex-col overflow-x-clip px-5 pb-32 pt-[calc(env(safe-area-inset-top)+1.25rem)] text-lg">
       <header className="flex items-center justify-between">
         <p className="text-sm font-semibold uppercase tracking-[0.14em] text-pink-700">Painel da Isa</p>
         <Link
@@ -25,7 +25,7 @@ export default async function PainelLayout({ children }: { children: React.React
           <Settings className="h-6 w-6" />
         </Link>
       </header>
-      <main className="mt-4 flex-1">
+      <main className="mt-4 min-w-0 flex-1">
         <RegistrarApp />
         <FilaGlobal />
         <PendenciasGlobal />
