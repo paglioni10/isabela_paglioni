@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
-import { Settings } from 'lucide-react'
+import Cabecalho from './Cabecalho'
+import Transicao from './Transicao'
 import { exigirUsuario } from '../../../lib/sessao'
 import Navegacao from './Navegacao'
 import RegistrarApp from './RegistrarApp'
@@ -14,22 +14,13 @@ export const metadata: Metadata = { title: 'Painel da Isa', robots: { index: fal
 export default async function PainelLayout({ children }: { children: React.ReactNode }) {
   await exigirUsuario()
   return (
-    <div data-painel className="mx-auto flex min-h-dvh w-full max-w-xl flex-col overflow-x-clip px-5 pb-32 pt-[calc(env(safe-area-inset-top)+1.25rem)] text-lg">
-      <header className="flex items-center justify-between">
-        <p className="text-sm font-semibold uppercase tracking-[0.14em] text-pink-700">Painel da Isa</p>
-        <Link
-          href="/painel/conta"
-          aria-label="Conta e aparelhos"
-          className="flex h-12 w-12 items-center justify-center rounded-full text-gray-600 active:bg-pink-100"
-        >
-          <Settings className="h-6 w-6" />
-        </Link>
-      </header>
-      <main className="mt-4 min-w-0 flex-1">
+    <div data-painel className="mx-auto flex min-h-dvh w-full max-w-xl flex-col overflow-x-clip px-5 pb-32 text-lg">
+      <Cabecalho />
+      <main className="mt-2 min-w-0 flex-1">
         <RegistrarApp />
         <FilaGlobal />
         <PendenciasGlobal />
-        {children}
+        <Transicao>{children}</Transicao>
       </main>
       <Navegacao />
     </div>
