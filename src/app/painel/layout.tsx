@@ -12,6 +12,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: '#FFF5F7',
   viewportFit: 'cover', // ocupa a tela toda no iPhone; as margens seguras ficam por conta do layout
+  // O teclado diminui a área da tela (em vez de cobrir): o campo em foco continua visível
+  interactiveWidget: 'resizes-content',
 }
 
 export default function PainelRaiz({ children }: { children: React.ReactNode }) {

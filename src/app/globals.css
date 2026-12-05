@@ -60,3 +60,17 @@ body {
 [data-painel] :where(.flex-1) {
   min-width: 0;
 }
+/* Jeito de app: sem "puxar e recarregar" nem efeito elástico, sem flash azul no toque,
+   sem zoom de dois toques e sem selecionar texto de botão sem querer */
+:root:has([data-painel]) {
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
+[data-painel] {
+  touch-action: manipulation;
+}
+[data-painel] :where(button, nav, [role="button"], label:has(input[type="checkbox"], input[type="radio"])) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}

@@ -24,10 +24,33 @@ const ACOES = [
   { rotulo: 'Enviar fotos', detalhe: 'Fotos e vídeos de um serviço', Icone: Camera, href: '/painel/fotos' },
 ] as const
 
+/** Verdadeiro enquanto um campo de texto está em foco (teclado aberto) */
+function useDigitando() {
+  const [digitando, setDigitando] = useState(false)
+  useEffect(() => {
+    const ehCampo = (el: EventTarget | null) =>
+      el instanceof HTMLElement &&
+      (el.isContentEditable ||
+        el instanceof HTMLTextAreaElement ||
+        (el instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'file', 'range', 'color'].includes(el.type)))
+    const entrou = (e: FocusEvent) => ehCampo(e.target) && setDigitando(true)
+    // Espera um instante: ao pular de um campo para outro, a barra não pisca
+    const saiu = () => setTimeout(() => setDigitando(ehCampo(document.activeElement)), 50)
+    document.addEventListener('focusin', entrou)
+    document.addEventListener('focusout', saiu)
+    return () => {
+      document.removeEventListener('focusin', entrou)
+      document.removeEventListener('focusout', saiu)
+    }
+  }, [])
+  return digitando
+}
+
 export default function Navegacao() {
   const pathname = usePathname()
   const [aberto, setAberto] = useState(false)
   const [voz, setVoz] = useState(false)
+  const digitando = useDigitando()
   const fechar = () => {
     setAberto(false)
     setVoz(false)
@@ -106,6 +129,8 @@ export default function Navegacao() {
 
       <nav
         aria-label="Seções do painel"
+        // Some enquanto ela digita: com o teclado aberto, a barra ficaria por cima dos campos
+        hidden={digitando}
         className="fixed inset-x-0 bottom-0 z-30 border-t border-pink-100 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
       >
         <ul className="mx-auto grid max-w-xl grid-cols-5 items-end">
