@@ -1,9 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { CalendarDays, Camera, FileText, Home, Instagram, Mic, Plus, Receipt, UserPlus, Users, X, CalendarPlus } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { addTransitionType, startTransition, useEffect, useRef, useState } from 'react'
 import Voz from './voz/Voz'
 
 const ABAS = [
@@ -48,16 +48,65 @@ function useDigitando() {
 
 export default function Navegacao() {
   const pathname = usePathname()
+  const router = useRouter()
   const [aberto, setAberto] = useState(false)
   const [voz, setVoz] = useState(false)
   const digitando = useDigitando()
+  const irDepois = useRef<string | null>(null)
+
+  // O menu ganha uma entrada no histórico: o voltar do Android fecha o menu em vez de sair da tela
+  const abrir = () => {
+    window.history.pushState({ ...window.history.state, painelFolha: true }, '')
+    setAberto(true)
+  }
   const fechar = () => {
-    setAberto(false)
-    setVoz(false)
+    if (window.history.state?.painelFolha) window.history.back() // o popstate abaixo fecha
+    else {
+      setAberto(false)
+      setVoz(false)
+    }
+  }
+  useEffect(() => {
+    const aoVoltar = () => {
+      setAberto(false)
+      setVoz(false)
+      const destino = irDepois.current
+      irDepois.current = null
+      // Espera o Next terminar de tratar o "voltar" (senão ele passa por cima da ida)
+      if (destino)
+        setTimeout(
+          () =>
+            startTransition(() => {
+              addTransitionType('avancar')
+              router.push(destino)
+            }),
+          60
+        )
+    }
+    window.addEventListener('popstate', aoVoltar)
+    return () => window.removeEventListener('popstate', aoVoltar)
+  }, [router])
+  // Link tocado dentro do menu: primeiro tira a entrada do menu do histórico, depois vai
+  const aoTocarNoMenu = (e: React.MouseEvent) => {
+    const a = (e.target as Element).closest('a')
+    if (!a || a.target || !a.href.startsWith(location.origin)) return
+    e.preventDefault()
+    e.stopPropagation()
+    const url = new URL(a.href)
+    if (window.history.state?.painelFolha) {
+      irDepois.current = url.pathname + url.search
+      window.history.back()
+    } else {
+      setAberto(false)
+      router.push(url.pathname + url.search)
+    }
   }
 
   // Fecha o menu ao trocar de tela e com a tecla Esc
-  useEffect(() => fechar(), [pathname])
+  useEffect(() => {
+    setAberto(false)
+    setVoz(false)
+  }, [pathname])
   useEffect(() => {
     if (!aberto) return
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && fechar()
@@ -77,6 +126,8 @@ export default function Navegacao() {
             aria-label={voz ? 'Falar' : 'O que você quer fazer?'}
             className="mx-auto max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-5"
             onClick={(e) => e.stopPropagation()}
+            onClickCapture={aoTocarNoMenu}
+            data-folha
           >
             <div className="flex items-center justify-between">
               <h2 className="font-serif text-2xl font-bold text-gray-900">{voz ? 'O que você precisa?' : 'O que você quer fazer?'}</h2>
@@ -128,6 +179,7 @@ export default function Navegacao() {
       )}
 
       <nav
+        style={{ viewTransitionName: 'barra' }}
         aria-label="Seções do painel"
         // Some enquanto ela digita: com o teclado aberto, a barra ficaria por cima dos campos
         hidden={digitando}
@@ -138,7 +190,7 @@ export default function Navegacao() {
             aba === null ? (
               <li key="mais" className="flex justify-center">
                 <button
-                  onClick={() => setAberto(true)}
+                  onClick={abrir}
                   aria-label="Adicionar"
                   aria-haspopup="dialog"
                   className="mb-3 flex h-16 w-16 -translate-y-3 items-center justify-center rounded-full bg-pink-600 text-white shadow-lg shadow-pink-600/30 active:bg-pink-700"
@@ -150,6 +202,8 @@ export default function Navegacao() {
               <li key={aba.href}>
                 <Link
                   href={aba.href}
+                  transitionTypes={['aba']}
+                  data-tipo="aba"
                   aria-current={ativa(aba.href) ? 'page' : undefined}
                   className={`flex min-h-16 flex-col items-center justify-center gap-1 text-sm font-medium ${
                     ativa(aba.href) ? 'text-pink-700' : 'text-gray-500'
