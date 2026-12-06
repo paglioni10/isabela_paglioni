@@ -4,7 +4,7 @@
 //   O painel antigo (/admin) não tem nenhuma requisição interceptada.
 
 const NO_PAINEL_NOVO = self.registration.scope.includes('/painel')
-const VERSAO = 'v1'
+const VERSAO = 'v2' // v2: ícones da marca nova
 const CACHE_ARQUIVOS = `painel-arquivos-${VERSAO}` // JS, CSS, fontes e ícones (mudam de nome a cada deploy)
 const CACHE_TELAS = 'painel-telas' // última versão de cada tela visitada
 const SEM_INTERNET = '/painel/sem-internet'
@@ -153,7 +153,7 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(data.title || 'Painel da Isa', {
       body: data.body || '',
       icon: '/painel/icon-192.png',
-      badge: '/painel/icon-192.png',
+      badge: '/painel/badge-96.png',
       tag: data.tag,
       data: { url: data.url || PADRAO },
     })

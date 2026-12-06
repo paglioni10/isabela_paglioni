@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { usuarioAtual } from '../../../lib/sessao'
+import { Simbolo } from '../../../components/Marca'
 import { EntrarComDigital } from '../digital'
 
 export const metadata: Metadata = { title: 'Entrar · Painel da Isa', robots: { index: false, follow: false } }
@@ -19,6 +20,7 @@ export default async function Entrar({ searchParams }: { searchParams: Promise<{
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-6 py-12">
       <div className="w-full max-w-sm text-center">
+        <Simbolo className="mx-auto mb-5 h-16 w-auto" />
         <p className="text-sm font-semibold uppercase tracking-[0.14em] text-pink-700">Painel da Isa</p>
         <h1 className="mt-3 font-serif text-4xl font-bold text-gray-900">Bem-vinda de volta</h1>
         <p className="mt-4 text-lg text-gray-600">Entre com a sua conta do Google.</p>

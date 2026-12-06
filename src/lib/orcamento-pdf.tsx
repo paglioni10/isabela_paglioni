@@ -4,7 +4,8 @@
 // O deslocamento e a conta da calculadora NUNCA entram aqui.
 import 'server-only'
 import path from 'node:path'
-import { Document, Font, Page, StyleSheet, Text, View, renderToBuffer } from '@react-pdf/renderer'
+import { Document, Font, Page, Path, StyleSheet, Svg, Text, View, renderToBuffer } from '@react-pdf/renderer'
+import { HORIZONTAL } from './marca'
 
 const fontes = path.join(process.cwd(), 'src/assets/fontes-pdf')
 Font.register({ family: 'Playfair', fonts: [
@@ -26,9 +27,6 @@ const COR = { rosa: '#DB2777', rosaEscuro: '#BE185D', rosaClaro: '#FCE7F3', fund
 const s = StyleSheet.create({
   pagina: { fontFamily: 'Inter', fontSize: 10.5, color: COR.tinta, paddingTop: 48, paddingBottom: 72, paddingHorizontal: 52, lineHeight: 1.45 },
   topo: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: `1.5pt solid ${COR.rosaClaro}`, paddingBottom: 16 },
-  // A Playfair gerada a partir da fonte variável mede a linha baixa demais: altura fixa evita sobreposição
-  marca: { fontFamily: 'Playfair', fontWeight: 700, fontSize: 26, color: COR.rosa, lineHeight: 1.3, height: 34 },
-  submarca: { fontSize: 8.5, letterSpacing: 2, color: COR.rosaEscuro, marginTop: 4 },
   numero: { fontSize: 9, color: COR.cinza, textAlign: 'right' },
   numeroForte: { fontWeight: 600, color: COR.tinta, fontSize: 10.5 },
   para: { marginTop: 22, fontSize: 10, color: COR.cinza },
@@ -74,10 +72,11 @@ function Orcamento({ d }: { d: DadosPdf }) {
     <Document title={`Orçamento ${d.numero} · ${d.cliente}`} author="Isa Paglioni" language="pt-BR">
       <Page size="A4" style={s.pagina}>
         <View style={s.topo}>
-          <View>
-            <Text style={s.marca}>Isa Paglioni</Text>
-            <Text style={s.submarca}>PERSONAL ORGANIZER</Text>
-          </View>
+          <Svg viewBox={HORIZONTAL.viewBox} style={{ height: 40, width: (40 * HORIZONTAL.largura) / HORIZONTAL.altura }}>
+            {HORIZONTAL.partes.map((p, i) => (
+              <Path key={i} d={p.d} transform={p.transform} fill={p.cor === 'nome' ? '#111827' : p.cor === 'lema' ? COR.rosaEscuro : COR.rosa} />
+            ))}
+          </Svg>
           <View>
             <Text style={s.numero}>
               Orçamento <Text style={s.numeroForte}>nº {d.numero}</Text>

@@ -5,6 +5,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ArrowLeft, Settings } from 'lucide-react'
+import { Simbolo } from '../../../components/Marca'
 
 const ABAS = ['/painel', '/painel/agenda', '/painel/clientes', '/painel/instagram']
 
@@ -30,7 +31,10 @@ export default function Cabecalho() {
       className="sticky top-0 z-20 -mx-5 flex items-center justify-between bg-[#FFF5F7]/90 px-5 pb-2 pt-[calc(env(safe-area-inset-top)+0.75rem)] backdrop-blur"
     >
       {naAba ? (
-        <p className="text-sm font-semibold uppercase tracking-[0.14em] text-pink-700">Painel da Isa</p>
+        <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.14em] text-pink-700">
+          <Simbolo className="h-6 w-auto" />
+          Painel da Isa
+        </p>
       ) : (
         <Link
           href={telaDeCima(caminho)}

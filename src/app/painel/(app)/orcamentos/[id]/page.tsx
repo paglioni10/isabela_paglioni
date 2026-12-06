@@ -3,6 +3,7 @@ import { exigirUsuario } from '../../../../../lib/sessao'
 import { buscarOrcamento, lerAjustes, numeroDoOrcamento } from '../../../../../lib/orcamentos'
 import { SITE_CONTENT } from '../../../../../constants/content'
 import ConfirmarDigital from '../../AreaProtegida'
+import { AssinaturaHorizontal } from '../../../../../components/Marca'
 import AcoesOrcamento from './Acoes'
 
 export const dynamic = 'force-dynamic'
@@ -39,10 +40,7 @@ export default async function Orcamento({ params }: { params: Promise<{ id: stri
       <p className="mb-2 mt-8 text-sm font-semibold uppercase tracking-wide text-gray-500">Prévia</p>
       <article className="rounded-xl bg-white px-6 py-7 shadow-sm ring-1 ring-gray-200">
         <header className="flex items-start justify-between border-b border-pink-100 pb-4">
-          <div>
-            <p className="font-serif text-2xl font-bold text-pink-600">Isa Paglioni</p>
-            <p className="text-[10px] font-semibold tracking-[0.2em] text-pink-700">PERSONAL ORGANIZER</p>
-          </div>
+          <AssinaturaHorizontal className="h-10 w-auto shrink-0" />
           <p className="text-right text-xs text-gray-500">
             Orçamento <strong className="text-gray-900">nº {numero}</strong>
             <br />
