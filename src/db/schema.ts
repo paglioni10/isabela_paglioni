@@ -15,6 +15,7 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  real,
   text,
   timestamp,
   uniqueIndex,
@@ -486,4 +487,71 @@ export const contatos = pgTable(
     criadoEm: criadoEm(),
   },
   (t) => [uniqueIndex('contatos_ocasiao').on(t.empresaId, t.clienteId, t.chave, t.referencia), index('contatos_cliente').on(t.clienteId)]
+)
+
+// ── Métricas do Instagram e do Google (Fase 4) ──────────────────────
+// A Meta e o Google só mostram algumas semanas para trás: a coleta diária
+// guarda aqui, e o histórico fica para sempre.
+
+/** Números da conta do Instagram em cada dia (dia no horário de Brasília) */
+export const instagramDia = pgTable(
+  'instagram_dia',
+  {
+    empresaId: empresaId(),
+    dia: date().notNull(),
+    /** Total de seguidores no momento da coleta (só existe nos dias coletados ao vivo) */
+    seguidores: integer(),
+    novosSeguidores: integer(),
+    alcance: integer(),
+    visualizacoes: integer(),
+    visitasPerfil: integer(),
+    cliquesSite: integer(),
+    interacoes: integer(),
+    /** Cidades dos seguidores (retrato do dia; a Meta só dá o total atual) */
+    cidades: jsonb().$type<Record<string, number>>(),
+    coletadoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.empresaId, t.dia] })]
+)
+
+/** Cada post do Instagram com os números mais recentes */
+export const instagramPosts = pgTable(
+  'instagram_posts',
+  {
+    /** ID da mídia no Instagram */
+    id: text().primaryKey(),
+    empresaId: empresaId(),
+    /** reel, carrossel, foto */
+    formato: text({ enum: ['reel', 'carrossel', 'foto'] }).notNull(),
+    publicadoEm: timestamp({ withTimezone: true }).notNull(),
+    legenda: text().notNull().default(''),
+    link: text(),
+    miniatura: text(),
+    alcance: integer(),
+    visualizacoes: integer(),
+    curtidas: integer(),
+    comentarios: integer(),
+    salvos: integer(),
+    compartilhamentos: integer(),
+    interacoes: integer(),
+    atualizadoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('instagram_posts_data').on(t.empresaId, t.publicadoEm)]
+)
+
+/** Buscas no Google (Search Console) por dia */
+export const googleDia = pgTable(
+  'google_dia',
+  {
+    empresaId: empresaId(),
+    dia: date().notNull(),
+    cliques: integer().notNull().default(0),
+    impressoes: integer().notNull().default(0),
+    /** Posição média ponderada pelas impressões */
+    posicao: real(),
+    /** As buscas e páginas do dia: { termo: [cliques, impressões] } */
+    buscas: jsonb().$type<Record<string, [number, number]>>().notNull().default({}),
+    paginas: jsonb().$type<Record<string, [number, number]>>().notNull().default({}),
+  },
+  (t) => [primaryKey({ columns: [t.empresaId, t.dia] })]
 )

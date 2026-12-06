@@ -7,14 +7,14 @@ const GRAPH = 'https://graph.facebook.com/v23.0'
 export type PostMedia = { type: 'image' | 'video'; url: string }
 export type PostFormat = 'reel' | 'carrossel' | 'foto' | 'story'
 
-function credentials() {
+export function credentials() {
   const userId = process.env.INSTAGRAM_USER_ID
   const token = process.env.INSTAGRAM_ACCESS_TOKEN
   if (!userId || !token) throw new Error('INSTAGRAM_USER_ID ou INSTAGRAM_ACCESS_TOKEN não configurados')
   return { userId, token }
 }
 
-async function graph<T>(path: string, params: Record<string, string | undefined>, method: 'GET' | 'POST' = 'GET'): Promise<T> {
+export async function graph<T>(path: string, params: Record<string, string | undefined>, method: 'GET' | 'POST' = 'GET'): Promise<T> {
   const { token } = credentials()
   const body = new URLSearchParams({ access_token: token })
   for (const [k, v] of Object.entries(params)) if (v !== undefined) body.set(k, v)

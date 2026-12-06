@@ -36,6 +36,13 @@
       "when": 1796428065287,
       "tag": "0004_fase3-relacionamento",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796565589370,
+      "tag": "0005_fase4-metricas",
+      "breakpoints": true
     }
   ]
 }
