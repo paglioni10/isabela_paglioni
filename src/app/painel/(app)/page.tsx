@@ -201,7 +201,7 @@ export default async function Hoje() {
 
       <Link href="/painel/metricas" className={`mt-3 flex min-h-16 items-center gap-4 ${cartao} active:bg-pink-50`}>
         <BarChart3 className="h-6 w-6 text-pink-700" aria-hidden="true" />
-        <span className="flex-1 text-lg font-semibold text-gray-900">Visitas do site</span>
+        <span className="flex-1 text-lg font-semibold text-gray-900">Números do Instagram, site e Google</span>
         <ChevronRight className="h-5 w-5 text-gray-400" aria-hidden="true" />
       </Link>
     </section>
