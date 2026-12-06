@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Menu, X } from 'lucide-react'
 import { SITE_CONTENT } from "../constants/content"
+import { Simbolo } from "./Marca"
 
 const menuLinks = [
   { href: "/#home", label: "Início" },
@@ -30,12 +31,15 @@ export default function Header() {
     <header className="fixed top-0 left-0 right-0 bg-white/85 backdrop-blur-md z-50 border-b border-pink-50">
       <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
         {/* LOGO */}
-        <a href="/#home" className="flex flex-col" aria-label={`${SITE_CONTENT.brand.name}, voltar ao início`}>
-          <span className="font-serif font-bold text-xl tracking-tight text-gray-900 leading-none">
-            {SITE_CONTENT.brand.name}
-          </span>
-          <span className="text-[10px] uppercase tracking-[0.2em] text-[#DB2777] font-bold">
-            Personal Organizer
+        <a href="/#home" className="flex items-center gap-2.5" aria-label={`${SITE_CONTENT.brand.name}, voltar ao início`}>
+          <Simbolo className="h-10 w-auto shrink-0" />
+          <span className="flex flex-col">
+            <span className="font-serif font-bold text-xl tracking-tight text-gray-900 leading-none">
+              {SITE_CONTENT.brand.name}
+            </span>
+            <span className="text-[10px] uppercase tracking-[0.2em] text-[#DB2777] font-bold">
+              Personal Organizer
+            </span>
           </span>
         </a>
 

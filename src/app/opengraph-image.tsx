@@ -10,6 +10,8 @@ export const contentType = 'image/png'
 export default async function OpengraphImage() {
   const photo = await readFile(join(process.cwd(), 'public', 'foto_isa.jpg'))
   const photoSrc = `data:image/jpeg;base64,${photo.toString('base64')}`
+  const marca = await readFile(join(process.cwd(), 'public', 'marca', 'isa-paglioni-horizontal.svg'))
+  const marcaSrc = `data:image/svg+xml;base64,${marca.toString('base64')}`
 
   return new ImageResponse(
     (
@@ -23,10 +25,8 @@ export default async function OpengraphImage() {
             padding: '0 64px',
           }}
         >
-          <div style={{ fontSize: 30, fontWeight: 700, color: '#111827' }}>Isa Paglioni</div>
-          <div style={{ fontSize: 20, letterSpacing: 6, color: '#DB2777', fontWeight: 700, marginTop: 6 }}>
-            PERSONAL ORGANIZER
-          </div>
+          {/* Assinatura da marca: 800x178, mostrada com 72 de altura */}
+          <img src={marcaSrc} width={324} height={72} alt="" />
           <div style={{ fontSize: 60, fontWeight: 700, color: '#111827', lineHeight: 1.1, marginTop: 40 }}>
             Mudança sem caos e casa organizada.
           </div>
