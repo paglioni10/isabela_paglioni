@@ -39,3 +39,29 @@ O guia usa **Playfair Display** e **Inter** (Google Fonts, licença OFL). Coloqu
 - `Inter[opsz,wght].ttf`
 
 Sem eles, o gerador usa Georgia e Segoe UI do Windows e avisa no final. Num servidor Linux, os arquivos em `fonts/` são obrigatórios.
+
+## Reels (vídeo)
+
+`reel.py` transforma um vídeo bruto da Isa falando num reel 1080×1920 com a marca, usando o Concat (editor com MCP) e o modelo "Isa" (`Videos\isa\projetos\modelo-isa`, guia em `Videos\isa\modelo\LEIA-ME.md`).
+
+```bash
+pip install faster-whisper   # e FFmpeg no PATH
+python tools/produtora/reel.py analisar "C:\...\Videos\isa\brutos\video.mp4" --nome "2026-12-11 calcas"
+python tools/produtora/reel.py cortar "2026-12-11 calcas" --inicio 15.8 --fim 51.4
+# revisar projetos/<nome>/roteiro.json: título, itálico, legendas
+python tools/produtora/reel.py montar "2026-12-11 calcas"
+```
+
+| Passo | O que faz |
+|---|---|
+| `analisar` | Transcreve a fala (Whisper small, em português), acha os silêncios, sugere ganchos com o segundo exato e escreve `roteiro.json` e `transcricao.txt` em `projetos/<nome>/` |
+| `cortar` | Define início e fim do trecho e refaz as legendas só com a fala dele. Guarda a versão anterior em `roteiro.anterior.json` |
+| `montar` | Copia o modelo, encaixa o bruto, tira silêncios maiores que `cortar_silencios_de`, põe título e legendas, gera 3 prévias em `previas/` e exporta para `Videos\isa\editados\<nome>.mp4`. `--sem-exportar` só monta; `--refazer` monta de novo |
+
+Regras:
+- O bruto nunca é alterado.
+- O roteiro não monta sem título.
+- "50 reais" vira "R$ 50" com espaço que não quebra.
+- A legenda sai com até 2 linhas de 24 caracteres.
+- **A legenda sempre precisa de revisão humana,** porque o Whisper erra palavras.
+- Vídeo sem som é recusado.
