@@ -46,22 +46,29 @@ Sem eles, o gerador usa Georgia e Segoe UI do Windows e avisa no final. Num serv
 
 ```bash
 pip install faster-whisper   # e FFmpeg no PATH
-python tools/produtora/reel.py analisar "C:\...\Videos\isa\brutos\video.mp4" --nome "2026-12-11 calcas"
+python tools/produtora/reel.py analisar "C:/Users/Nicolas/Videos/isa/brutos/video.mp4" --nome "2026-12-11 calcas"
 python tools/produtora/reel.py cortar "2026-12-11 calcas" --inicio 15.8 --fim 51.4
-# revisar projetos/<nome>/roteiro.json: título, itálico, legendas
+# preencher o título e revisar as legendas em projetos/<nome>/roteiro.json
 python tools/produtora/reel.py montar "2026-12-11 calcas"
 ```
 
 | Passo | O que faz |
 |---|---|
-| `analisar` | Transcreve a fala (Whisper small, em português), acha os silêncios, sugere ganchos com o segundo exato e escreve `roteiro.json` e `transcricao.txt` em `projetos/<nome>/` |
-| `cortar` | Define início e fim do trecho e refaz as legendas só com a fala dele. Guarda a versão anterior em `roteiro.anterior.json` |
-| `montar` | Copia o modelo, encaixa o bruto, tira silêncios maiores que `cortar_silencios_de`, põe título e legendas, gera 3 prévias em `previas/` e exporta para `Videos\isa\editados\<nome>.mp4`. `--sem-exportar` só monta; `--refazer` monta de novo |
+| `analisar` | Transcreve a fala (Whisper medium com o vocabulário da Isa), aplica as correções já aprendidas, acha os silêncios e sugere ganchos: o começo de cada frase com pergunta, número ou palavra-gatilho ("sabe", "dica", "nunca"…), com o segundo exato |
+| `cortar` | Troca o trecho à mão (`--inicio`, `--fim`) e refaz as legendas só com a fala dele. Guarda a versão anterior em `roteiro.anterior.json` |
+| `montar` | Aprende as correções da revisão, copia o modelo, encaixa o bruto, tira silêncios maiores que `cortar_silencios_de`, põe título e legendas, gera 3 prévias em `previas/` e exporta para `Videos\isa\editados\<nome>.mp4`. `--sem-exportar` só monta; `--refazer` monta de novo |
+
+### Como os erros são reduzidos
+
+1. **Transcrição.** O Whisper roda no modelo medium e recebe o vocabulário de `reel-glossario.json` (closet, calceiro, colmeias…). No vídeo de teste, isso corrigiu "coméias" e eliminou uma palavra sem sentido, e o texto passou a vir pontuado.
+2. **Correções que se acumulam.** As trocas do glossário (`"correcoes"`) são aplicadas a cada vídeo. Ao rodar `montar`, o script compara as legendas revisadas com as da máquina e acrescenta ao glossário as palavras trocadas (só trocas de 1 ou 2 palavras de 4 letras ou mais). Cada erro só precisa ser corrigido uma vez. O arquivo pode ser editado à mão.
+
+Escolher o trecho e escrever o título continuam manuais. Uma versão em que o Claude sugere trecho, títulos e correções está guardada na branch `reel-claude`, ainda em avaliação por causa do custo.
 
 Regras:
 - O bruto nunca é alterado.
 - O roteiro não monta sem título.
 - "50 reais" vira "R$ 50" com espaço que não quebra.
 - A legenda sai com até 2 linhas de 24 caracteres.
-- **A legenda sempre precisa de revisão humana,** porque o Whisper erra palavras.
 - Vídeo sem som é recusado.
+- **Conferir as prévias e as legendas continua obrigatório antes de postar.**

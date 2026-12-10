@@ -1,17 +1,21 @@
-"""Reel da Isa a partir de um vídeo bruto, em dois passos.
+"""Reel da Isa a partir de um vídeo bruto.
 
     python tools/produtora/reel.py analisar <bruto.mp4> [--nome "2026-12-11 calcas"]
-    (revisar projetos/<nome>/roteiro.json: título, início/fim, legendas)
+    python tools/produtora/reel.py cortar <nome> --inicio S --fim S
+    (preencher o título em projetos/<nome>/roteiro.json e revisar as legendas)
     python tools/produtora/reel.py montar <nome> [--refazer]
 
-`analisar` transcreve a fala (faster-whisper), acha os silêncios (FFmpeg),
-sugere o corte e os ganchos e escreve o roteiro. `montar` copia o modelo
-"Isa" do Concat, encaixa o bruto, corta os silêncios, põe título e
-legendas, tira 3 prévias e exporta 1080×1920 para `editados`.
+`analisar` transcreve a fala (faster-whisper medium com o vocabulário da Isa),
+aplica as correções já aprendidas, acha os silêncios e sugere ganchos.
+`cortar` define o trecho e refaz as legendas só com a fala dele.
+`montar` aprende as correções feitas na revisão, copia o modelo "Isa" do
+Concat, encaixa o bruto, corta os silêncios, põe título e legendas, tira
+3 prévias e exporta 1080×1920 para `editados`.
 O bruto original nunca é alterado.
 """
 
 import argparse
+import difflib
 import json
 import re
 import shutil
@@ -27,6 +31,7 @@ PROJETOS = BASE / "projetos"
 EDITADOS = BASE / "editados"
 MODELO = PROJETOS / "modelo-isa"
 CONCAT = Path.home() / "AppData/Local/Programs/Concat/concat.exe"
+GLOSSARIO = Path(__file__).with_name("reel-glossario.json")
 
 # Ids fixos do projeto modelo-isa (ver Videos/isa/modelo/LEIA-ME.md).
 SLOT, CLIPE_EXEMPLO, ENCERRAMENTO, TITULO = "m6", "c8", "c9", "c10"
@@ -37,11 +42,54 @@ LEGENDA_ESTILO = {"fontFamily": "Inter", "fontSize": 0.034, "maxWidth": 0.82,
 TITULO_ESTILO = {"fontFamily": "Playfair Display", "fontSize": 0.044, "maxWidth": 0.9,
                  "shadow": False, "background": "#db2777", "textCase": "original"}
 
-LINHA_MAX = 24          # caracteres por linha (cabe na largura 0,82 da legenda)
+LINHA_MAX = 24          # caracteres por linha (cabe na largura 0,82 da legenda e do título)
 BLOCO_MAX_S = 3.2       # duração máxima de um bloco de legenda
 SILENCIO_DB, SILENCIO_MIN = -35, 0.4
 MARGEM = 0.15           # fala preservada antes e depois de cada silêncio cortado
 GANCHO = re.compile(r"\?|\d|r\$|\b(sabe|dica|erro|segredo|nunca|sempre|ninguém|olha|antes|depois)\b", re.I)
+
+
+# ---------------------------------------------------------------- glossário (camadas 1 e 2)
+
+def glossario():
+    if GLOSSARIO.exists():
+        return json.loads(GLOSSARIO.read_text(encoding="utf-8"))
+    return {"vocabulario": "", "correcoes": {}}
+
+
+def corrigir(texto, correcoes):
+    """Aplica as correções aprendidas (palavra inteira, sem diferenciar maiúsculas)."""
+    for errado, certo in correcoes.items():
+        texto = re.sub(rf"(?<!\w){re.escape(errado)}(?!\w)", certo, texto, flags=re.I)
+    # "50 reais" vira "R$ 50" com espaço que não quebra (o R$ não fica sozinho na linha).
+    texto = re.sub(r"\b(\d+) reais\b", "R$\u00a0\\1", texto)
+    return re.sub(r"  +", " ", texto).strip()
+
+
+def _tokens(texto):
+    return [t for t in re.findall(r"[\w$]+", texto.lower())]
+
+
+def aprender(r):
+    """Compara as legendas da máquina com as revisadas e guarda as trocas no glossário."""
+    antes = {round(l["ini"], 2): l["texto"] for l in r.get("_legendas_maquina", [])}
+    g = glossario()
+    novas = {}
+    for l in r["legendas"]:
+        orig = antes.get(round(l["ini"], 2))
+        if orig is None:
+            continue
+        a, b = _tokens(orig), _tokens(l["texto"])
+        for op, i1, i2, j1, j2 in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_opcodes():
+            errado, certo = " ".join(a[i1:i2]), " ".join(b[j1:j2])
+            # Só trocas curtas de palavras de verdade: apagar ou mudar "e", "a", "pra" não vira regra.
+            if (op == "replace" and i2 - i1 <= 2 and j2 - j1 <= 2 and len(errado) >= 4
+                    and errado not in g["correcoes"] and not errado.isdigit()):
+                novas[errado] = certo
+    if novas:
+        g["correcoes"].update(novas)
+        GLOSSARIO.write_text(json.dumps(g, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print("Aprendi correções para os próximos vídeos:", ", ".join(f"{k} → {v}" for k, v in novas.items()))
 
 
 # ---------------------------------------------------------------- analisar
@@ -60,7 +108,7 @@ def silencios(bruto):
     return [[round(a, 2), round(b, 2)] for a, b in zip(ini, fim)]
 
 
-def transcrever(bruto, modelo):
+def transcrever(bruto, modelo, vocabulario):
     import numpy as np
     from faster_whisper import WhisperModel
     # O áudio vai como array: a versão do `av` instalada não abre o arquivo direto.
@@ -68,7 +116,9 @@ def transcrever(bruto, modelo):
                           "-f", "f32le", "-"], capture_output=True, check=True).stdout
     audio = np.frombuffer(pcm, np.float32)
     w = WhisperModel(modelo, device="cpu", compute_type="int8")
-    segs, _ = w.transcribe(audio, language="pt", word_timestamps=True, beam_size=5)
+    # O vocabulário entra como contexto: o Whisper passa a ouvir "colmeias" e a pontuar.
+    segs, _ = w.transcribe(audio, language="pt", word_timestamps=True, beam_size=5,
+                           initial_prompt=vocabulario or None)
     frases, palavras = [], []
     for s in segs:
         frases.append({"ini": round(s.start, 2), "fim": round(s.end, 2), "texto": s.text.strip()})
@@ -85,7 +135,16 @@ def quebrar(texto):
     return " ".join(pal[:melhor]) + "\n" + " ".join(pal[melhor:])
 
 
-def blocos(palavras):
+def blocos(palavras, correcoes=None):
+    correcoes = glossario()["correcoes"] if correcoes is None else correcoes
+    # "50" + "reais" viram uma palavra só, para não caírem em legendas diferentes.
+    juntas = []
+    for p in palavras:
+        if juntas and re.fullmatch(r"reais\W*", p["p"], re.I) and re.fullmatch(r"\d+", juntas[-1]["p"]):
+            juntas[-1] = dict(juntas[-1], fim=p["fim"], p=f"R$ {juntas[-1]['p']}{p['p'][5:]}")
+        else:
+            juntas.append(p)
+    palavras = juntas
     saida, atual = [], []
     for i, p in enumerate(palavras):
         atual.append(p)
@@ -99,11 +158,25 @@ def blocos(palavras):
                  or (p["p"][-1] in ".?!" and len(texto) >= 12))
         if fecha:
             fim = min(p["fim"] + 0.3, prox["ini"]) if prox else p["fim"] + 0.3
-            # "50 reais" vira "R$ 50" com espaço que não quebra (o R$ não fica sozinho na linha).
-            texto = re.sub(r"\b(\d+) reais\b", "R$\u00a0\\1", texto)
-            saida.append({"ini": atual[0]["ini"], "fim": round(fim, 2), "texto": quebrar(texto)})
+            texto = corrigir(texto, correcoes)
+            if texto:
+                saida.append({"ini": atual[0]["ini"], "fim": round(fim, 2), "texto": quebrar(texto)})
             atual = []
     return saida
+
+
+def aplicar_trecho(r, inicio, fim):
+    """Define o trecho e refaz as legendas só com a fala dele."""
+    palavras = [p for p in r["_palavras"] if p["ini"] >= inicio - 0.02 and p["ini"] < fim - 0.1]
+    if not palavras:
+        sys.exit(f"Não há fala entre {inicio} s e {fim} s.")
+    r["inicio"], r["fim"] = round(inicio, 2), round(fim, 2)
+    r["legendas"] = [dict(l, ini=max(l["ini"], inicio)) for l in blocos(palavras)]
+    r["_legendas_maquina"] = [dict(l) for l in r["legendas"]]
+
+
+def salvar(rpath, r):
+    rpath.write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def analisar(a):
@@ -123,49 +196,66 @@ def analisar(a):
     pasta.mkdir(parents=True, exist_ok=True)
 
     t0 = time.time()
+    g = glossario()
     print("Achando silêncios...")
     sil = silencios(bruto)
-    print(f"Transcrevendo com o modelo {a.modelo} (leva cerca de 1 min por minuto de vídeo)...")
-    frases, palavras = transcrever(bruto, a.modelo)
+    print(f"Transcrevendo com o modelo {a.modelo} (cerca de 1 min por minuto de vídeo)...")
+    frases, palavras = transcrever(bruto, a.modelo, g["vocabulario"])
     if not palavras:
         sys.exit("Não achei fala no vídeo.")
-    ganchos, ultimo = [], -99
-    for i, p in enumerate(palavras):
-        if GANCHO.search(p["p"]) and p["ini"] - ultimo > 3:
-            trecho = " ".join(x["p"] for x in palavras[i:i + 9])
-            ganchos.append({"ini": round(max(0, p["ini"] - 0.15), 2), "texto": trecho})
-            ultimo = p["ini"]
 
-    roteiro = {
+    r = {
         "bruto": str(bruto),
         "nome": nome,
         "titulo": "",
         "titulo_italico": "",
-        "inicio": round(max(0, palavras[0]["ini"] - 0.2), 2),
-        "fim": round(palavras[-1]["fim"] + 0.4, 2),
+        "inicio": 0,
+        "fim": 0,
         "cortar_silencios_de": 0.6,
-        "legendas": blocos(palavras),
-        "_ganchos_sugeridos": ganchos,
-        "_frases": frases,
+        "legendas": [],
+        "_frases": [dict(f, texto=corrigir(f["texto"], g["correcoes"])) for f in frases],
         "_palavras": palavras,
         "_silencios": sil,
         "_como_revisar": [
             "titulo: linha 1 do gancho (Playfair). titulo_italico: linha 2, em itálico (pode ficar vazia).",
-            "inicio/fim: escolha com 'reel.py cortar <nome> --inicio S --fim S' (usa o 'ini' de um gancho sugerido); ele refaz as legendas só com a fala do trecho.",
+            "Trecho: 'reel.py cortar <nome> --inicio S --fim S', usando o 'ini' de um gancho de _ganchos_sugeridos.",
+            "legendas: corrija o texto à mão (o Whisper ainda erra palavras). \\n quebra a linha.",
             "cortar_silencios_de: silêncios maiores que isso (s) dentro do trecho saem. 0 desliga.",
-            "legendas: corrija o texto à mão (o Whisper erra palavras). \\n quebra a linha. Legendas fora do trecho são ignoradas.",
+            "O que você corrigir nas legendas vira regra no glossário quando rodar 'montar'.",
         ],
     }
-    roteiro_path.write_text(json.dumps(roteiro, ensure_ascii=False, indent=2), encoding="utf-8")
+    aplicar_trecho(r, max(0, palavras[0]["ini"] - 0.2), palavras[-1]["fim"] + 0.4)
+    salvar(roteiro_path, r)
     (pasta / "transcricao.txt").write_text(
-        "\n".join(f"[{f['ini']:6.2f} – {f['fim']:6.2f}] {f['texto']}" for f in frases), encoding="utf-8")
+        "\n".join(f"[{f['ini']:6.2f} – {f['fim']:6.2f}] {f['texto']}" for f in r["_frases"]), encoding="utf-8")
+    print(f"Transcrito em {time.time() - t0:.0f} s; {len(sil)} silêncios.")
 
-    print(f"\nPronto em {time.time() - t0:.0f} s: {roteiro_path}")
-    print(f"Fala de {roteiro['inicio']} s a {roteiro['fim']} s; {len(sil)} silêncios; {len(roteiro['legendas'])} legendas.")
+    # Ganchos: o começo de cada frase que tem pergunta, número ou palavra-gatilho.
+    frases_p, atual = [], []
+    for p in palavras:
+        atual.append(p)
+        if p["p"][-1] in ".?!":
+            frases_p.append(atual)
+            atual = []
+    if atual:
+        frases_p.append(atual)
+    ganchos = []
+    fim_anterior = 0
+    for f in frases_p:
+        texto = " ".join(x["p"] for x in f)
+        if GANCHO.search(texto):
+            # Folga de 0,15 s antes da frase, sem invadir a palavra anterior.
+            ganchos.append({"ini": round(max(fim_anterior, f[0]["ini"] - 0.15), 2),
+                            "texto": corrigir(" ".join(x["p"] for x in f[:10]), g["correcoes"])})
+        fim_anterior = f[-1]["fim"]
+    r["_ganchos_sugeridos"] = ganchos
+    salvar(roteiro_path, r)
     print("Ganchos possíveis:")
-    for g in ganchos[:6] or frases[:3]:
-        print(f"  {g['ini']:6.2f} s  {g['texto']}")
-    print("\nPreencha o título, revise as legendas e rode: reel.py montar", f'"{nome}"')
+    for gch in ganchos[:6] or r["_frases"][:3]:
+        print(f"  {gch['ini']:6.2f} s  {gch['texto']}")
+    print(f"\nRoteiro: {roteiro_path}")
+    print(f'Escolha o trecho (reel.py cortar "{nome}" --inicio S --fim S), preencha o título, '
+          f'revise as legendas e rode: reel.py montar "{nome}"')
 
 
 # ---------------------------------------------------------------- cortar
@@ -177,14 +267,10 @@ def cortar(a):
     r = json.loads(rpath.read_text(encoding="utf-8"))
     if a.fim <= a.inicio:
         sys.exit("O fim precisa ser depois do início.")
-    palavras = [p for p in r["_palavras"] if p["ini"] >= a.inicio - 0.05 and p["ini"] < a.fim - 0.1]
-    if not palavras:
-        sys.exit("Não há fala entre esse início e fim.")
     # Guarda a versão anterior: as legendas corrigidas à mão seriam perdidas.
     rpath.with_name("roteiro.anterior.json").write_text(rpath.read_text(encoding="utf-8"), encoding="utf-8")
-    r["inicio"], r["fim"] = a.inicio, a.fim
-    r["legendas"] = [dict(l, ini=max(l["ini"], a.inicio)) for l in blocos(palavras)]
-    rpath.write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
+    aplicar_trecho(r, a.inicio, a.fim)
+    salvar(rpath, r)
     print(f"Trecho {a.inicio} s a {a.fim} s, {len(r['legendas'])} legendas refeitas (anterior em roteiro.anterior.json):")
     for l in r["legendas"]:
         print(f"  {l['ini']:6.2f}  {l['texto'].replace(chr(10), ' / ')}")
@@ -278,6 +364,7 @@ def montar(a):
     if antes:
         print(f"Aviso: a legenda \"{antes[0]['texto']}\" começa antes do corte e vai mostrar fala que saiu. "
               f"Rode 'reel.py cortar' para refazer as legendas do trecho.")
+    aprender(r)
     if not r["titulo"].strip():
         sys.exit("O roteiro está sem título do gancho. Preencha 'titulo' (e, se quiser, 'titulo_italico').")
     saida = EDITADOS / f"{a.nome}.mp4"
@@ -391,7 +478,7 @@ def main():
     an = sub.add_parser("analisar", help="transcreve, acha silêncios e escreve o roteiro")
     an.add_argument("bruto")
     an.add_argument("--nome", help='pasta do reel, ex.: "2026-12-11 calcas"')
-    an.add_argument("--modelo", default="small", help="modelo do Whisper (small ou medium)")
+    an.add_argument("--modelo", default="medium", help="modelo do Whisper (medium; small é 3x mais rápido e erra mais)")
     an.add_argument("--refazer", action="store_true")
     co = sub.add_parser("cortar", help="define início e fim e refaz as legendas do trecho")
     co.add_argument("nome")
