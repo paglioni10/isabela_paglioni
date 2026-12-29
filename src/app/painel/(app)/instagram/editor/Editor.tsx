@@ -18,7 +18,7 @@ type Props = {
 
 const FORMATOS = [
   { valor: 'reel', rotulo: 'Reel', dica: 'Um vídeo' },
-  { valor: 'carrossel', rotulo: 'Carrossel', dica: '2 a 10 itens' },
+  { valor: 'carrossel', rotulo: 'Carrossel', dica: '2 a 20 itens' },
   { valor: 'foto', rotulo: 'Foto', dica: 'Uma foto' },
   { valor: 'story', rotulo: 'Story', dica: 'Foto ou vídeo' },
 ] as const

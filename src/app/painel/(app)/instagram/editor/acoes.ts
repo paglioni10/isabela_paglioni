@@ -49,7 +49,7 @@ async function validar(empresaId: string, d: DadosPost): Promise<string | null> 
   if (d.formato === 'reel' && (tipos.length !== 1 || tipos[0] !== 'video')) return 'Reel precisa de exatamente um vídeo.'
   if (d.formato === 'story' && tipos.length !== 1) return 'Story leva uma foto ou um vídeo.'
   if (d.formato === 'foto' && (tipos.length !== 1 || tipos[0] !== 'foto')) return 'Post de foto leva exatamente uma foto.'
-  if (d.formato === 'carrossel' && (tipos.length < 2 || tipos.length > 10)) return 'Carrossel leva de 2 a 10 fotos ou vídeos.'
+  if (d.formato === 'carrossel' && (tipos.length < 2 || tipos.length > 20)) return 'Carrossel leva de 2 a 20 fotos ou vídeos.'
   if (d.capaMidiaId && midias.find((m) => m.id === d.capaMidiaId)?.tipo !== 'foto') return 'A capa precisa ser uma foto.'
   return null
 }

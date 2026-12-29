@@ -150,9 +150,8 @@ export async function containerStatus(containerId: string) {
 export async function createCarouselItems(media: PostMedia[], people?: PostPeople) {
   const { userId } = credentials()
   if (media.length < 2) throw new Error('Carrossel precisa de pelo menos 2 itens')
-  if (media.length > 10) throw new Error('Carrossel aceita no máximo 10 itens')
-  const items: string[] = []
-  for (const [i, m] of media.entries()) {
+  if (media.length > 20) throw new Error('Carrossel aceita no máximo 20 itens')
+  const enviar = async (m: PostMedia, i: number) => {
     // Marcação só no primeiro item, para não repetir em todas as fotos
     const tags = i === 0 ? userTags(people?.tags, m.type === 'image' ? 'foto' : 'sem-ponto') : undefined
     const { id } = await graph<{ id: string }>(
@@ -160,7 +159,12 @@ export async function createCarouselItems(media: PostMedia[], people?: PostPeopl
       { is_carousel_item: 'true', ...(m.type === 'video' ? { media_type: 'VIDEO' } : {}), ...mediaParams(m), user_tags: tags },
       'POST'
     )
-    items.push(id)
+    return id
+  }
+  // De 5 em 5, na ordem: um por vez, 20 itens poderiam passar dos 60 s da função
+  const items: string[] = []
+  for (let i = 0; i < media.length; i += 5) {
+    items.push(...(await Promise.all(media.slice(i, i + 5).map((m, j) => enviar(m, i + j)))))
   }
   return items
 }
